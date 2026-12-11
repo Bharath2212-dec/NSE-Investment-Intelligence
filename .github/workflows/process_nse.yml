@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - "*.zip"
       - "data/incoming/*.zip"
       - "src/**"
       - "requirements.txt"
@@ -18,7 +19,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/${{ github.repository }}.git
+          git -c http.extraheader="AUTHORIZATION: bearer $GH_TOKEN" fetch --depth=1 origin main
+          git checkout -B main FETCH_HEAD
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -33,9 +40,9 @@ jobs:
       - name: Process NSE archive
         run: |
           mkdir -p output
-          ZIP_FILE=$(find data/incoming -maxdepth 1 -name "*.zip" -print -quit)
+          ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" -print -quit)
           if [ -z "$ZIP_FILE" ]; then
-            echo "No NSE ZIP found in data/incoming."
+            echo "No NSE ZIP file found."
             exit 1
           fi
           python src/process_nse_zip.py "$ZIP_FILE" --output-dir output
