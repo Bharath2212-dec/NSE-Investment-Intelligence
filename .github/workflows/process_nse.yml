@@ -1,0 +1,48 @@
+
+name: NSE Data Processing
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "data/incoming/*.zip"
+      - "src/**"
+      - "requirements.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  process-nse:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Process NSE archive
+        run: |
+          mkdir -p output
+          ZIP_FILE=$(find data/incoming -maxdepth 1 -name "*.zip" -print -quit)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No NSE ZIP found in data/incoming."
+            exit 1
+          fi
+          python src/process_nse_zip.py "$ZIP_FILE" --output-dir output
+
+      - name: Save processed data
+        uses: actions/upload-artifact@v4
+        with:
+          name: NSE-Processed-Data
+          path: output/
+          if-no-files-found: error
