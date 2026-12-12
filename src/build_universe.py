@@ -77,9 +77,10 @@ def build(output_dir):
                 m["master_type"] = master[type_col].astype(str).str.strip() if type_col else ""
                 m["master_category"] = master[cat_col].astype(str).str.strip() if cat_col else ""
                 if status_col:
-                    active = master[status_col].astype(str).str.upper()
-                    if active.str.contains("ACTIVE|ACT|A", regex=True).any():
-                        m = m[active.str.contains("ACTIVE|ACT|A", regex=True)].copy()
+                    active = master[status_col].astype(str).str.strip().str.upper()
+                    active_values = {"ACTIVE", "ACT", "A", "Y", "1"}
+                    if active.isin(active_values).any():
+                        m = m[active.isin(active_values)].copy()
                 m = m[m["symbol"].ne("") & m["symbol"].ne("NAN")].drop_duplicates(["symbol", "series", "isin"])
                 prices = cash.drop_duplicates(["symbol", "series", "isin"], keep="last")
                 m = m.merge(prices[["symbol", "series", "isin", "open", "high", "low", "close", "volume", "turnover", "trading_date"]],
