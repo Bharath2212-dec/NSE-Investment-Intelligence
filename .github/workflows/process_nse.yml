@@ -105,10 +105,13 @@ jobs:
           fi
           python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 200
 
-      - name: Save historical dataset
+      - name: Build stock metrics and dashboard
+        run: python src/build_dashboard.py --input output/equities.csv --output-dir output
+
+      - name: Save historical data and dashboard
         uses: actions/upload-artifact@v4
         with:
-          name: NSE-Historical-200-Sessions
+          name: NSE-Investment-Intelligence-Dashboard
           path: output/
           if-no-files-found: error
           retention-days: 90
