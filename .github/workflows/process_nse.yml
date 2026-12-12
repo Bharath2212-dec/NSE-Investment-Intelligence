@@ -26,10 +26,16 @@ jobs:
     timeout-minutes: 90
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Download repository source
+        run: |
+          mkdir -p source
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://api.github.com/repos/Bharath2212-dec/NSE-Investment-Intelligence/tarball/main \
+            --output /tmp/repository.tar.gz
+          tar -xzf /tmp/repository.tar.gz --strip-components=1 -C .
+          test -f src/process_nse_zip.py
+          test -f src/process_nse_fo.py
+          echo "Repository source downloaded and verified."
 
       - name: Set up Python
         uses: actions/setup-python@v5
