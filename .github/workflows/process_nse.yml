@@ -1,14 +1,15 @@
-
 name: NSE Data Processing
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "30 14 * * 1-5"
   push:
     paths:
-      - "*.zip"
       - "data/incoming/*.zip"
       - "src/**"
       - "requirements.txt"
+      - ".github/workflows/process_nse.yml"
 
 permissions:
   contents: read
@@ -39,14 +40,52 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Download latest available NSE UDiFF Bhavcopy
+        run: |
+          mkdir -p data/incoming
+          python - <<'PY'
+          from datetime import datetime, timedelta
+          from zoneinfo import ZoneInfo
+          from pathlib import Path
+          import requests
+          import zipfile
+
+          folder = Path("data/incoming")
+          today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+          headers = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}
+          downloaded = None
+
+          for offset in range(0, 10):
+              day = today - timedelta(days=offset)
+              date_text = day.strftime("%Y%m%d")
+              filename = f"BhavCopy_NSE_CM_0_0_0_{date_text}_F_0000.csv.zip"
+              url = f"https://nsearchives.nseindia.com/content/cm/{filename}"
+              try:
+                  response = requests.get(url, headers=headers, timeout=30)
+                  if response.status_code == 200 and zipfile.is_zipfile(__import__("io").BytesIO(response.content)):
+                      path = folder / filename
+                      path.write_bytes(response.content)
+                      downloaded = path
+                      print(f"Downloaded official NSE file: {filename}")
+                      break
+                  print(f"No published file for {day} (HTTP {response.status_code})")
+              except requests.RequestException as error:
+                  print(f"Request failed for {day}: {error}")
+
+          if downloaded is None:
+              existing = sorted(folder.glob("BhavCopy_NSE_CM_0_0_0_*_F_0000.csv.zip"))
+              if not existing:
+                  raise SystemExit("No new or existing NSE UDiFF Bhavcopy ZIP was found.")
+              downloaded = existing[-1]
+              print(f"Using existing archive: {downloaded.name}")
+
+          Path("nse_zip_path.txt").write_text(str(downloaded))
+          PY
+
       - name: Process NSE archive
         run: |
           mkdir -p output
-          ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" ! -name "repository.zip" -print -quit)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "No NSE ZIP file found."
-            exit 1
-          fi
+          ZIP_FILE=$(cat nse_zip_path.txt)
           python src/process_nse_zip.py "$ZIP_FILE" --output-dir output
 
       - name: Save processed data
