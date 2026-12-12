@@ -105,6 +105,11 @@ jobs:
           fi
           python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 200
 
+      - name: Cross-check NSE prices against TejHQ public archive
+        continue-on-error: true
+        run: |
+          python src/verify_tej.py --input output/equities.csv --output output/tej_validation.json
+
       - name: Build stock metrics and dashboard
         run: |
           python src/build_dashboard.py --input output/equities.csv --output-dir output
