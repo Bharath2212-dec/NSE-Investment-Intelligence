@@ -105,7 +105,10 @@ jobs:
           fi
           python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 200
 
-      - name: Download and analyse NSE F&O end-of-day reports\n        run: python src/process_nse_fo.py --output-dir output --lookback-days 15\n\n      - name: Cross-check NSE prices against TejHQ public archive
+      - name: Download and analyse NSE F&O end-of-day reports
+        run: python src/process_nse_fo.py --output-dir output --lookback-days 15
+
+      - name: Cross-check NSE prices against TejHQ public archive
         continue-on-error: true
         run: |
           python src/verify_tej.py --input output/equities.csv --output output/tej_validation.json
