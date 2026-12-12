@@ -119,6 +119,9 @@ jobs:
         run: |
           python src/verify_tej.py --input output/equities.csv --output output/tej_validation.json
 
+      - name: Build unified cash and derivatives market universe
+        run: python src/build_universe.py --output-dir output
+
       - name: Build stock metrics and dashboard
         run: |
           python src/build_dashboard.py --input output/equities.csv --output-dir output
