@@ -106,12 +106,14 @@ jobs:
           python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 200
 
       - name: Build stock metrics and dashboard
-        run: python src/build_dashboard.py --input output/equities.csv --output-dir output
+        run: |
+          python src/build_dashboard.py --input output/equities.csv --output-dir output
+          python src/quant_engine.py --input output/equities.csv --output-dir output
 
-      - name: Save historical data and dashboard
+      - name: Save historical data and quantitative dashboard
         uses: actions/upload-artifact@v4
         with:
-          name: NSE-Investment-Intelligence-Dashboard
+          name: NSE-Quantitative-Intelligence
           path: output/
           if-no-files-found: error
           retention-days: 90
