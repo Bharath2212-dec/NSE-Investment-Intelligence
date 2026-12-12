@@ -76,7 +76,9 @@ def build(path: Path, out: Path):
     out.mkdir(parents=True, exist_ok=True)
     df = read_fo(path)
     df.to_csv(out / "fo_bhavcopy.csv", index=False)
-    futures = df[df["instrument_type"].astype(str).str.startswith("FUT")].copy()
+    # NSE UDiFF uses ISO instrument codes: IDF/STF = index/stock futures.
+    # IDO/STO = index/stock options (not legacy FUTIDX/OPTIDX labels).
+    futures = df[df["instrument_type"].astype(str).str.upper().isin(["IDF", "STF"])].copy()
     if futures.empty:
         raise RuntimeError("No futures rows found in NSE F&O UDiFF archive.")
     # Use the nearest listed expiry per underlying to avoid mixing expiry contracts.
@@ -101,7 +103,7 @@ def build(path: Path, out: Path):
     nearest["data_as_of"] = nearest["trading_date"].dt.strftime("%Y-%m-%d")
     nearest.to_csv(out / "fo_futures_scan.csv", index=False)
 
-    options = df[df["instrument_type"].astype(str).str.startswith("OPT")].copy()
+    options = df[df["instrument_type"].astype(str).str.upper().isin(["IDO", "STO"])].copy()
     if not options.empty and {"option_type", "strike", "expiry"}.issubset(options.columns):
         chain = options.groupby(["symbol", "expiry", "strike", "option_type"], dropna=False).agg(
             open_interest=("open_interest", "sum"),
