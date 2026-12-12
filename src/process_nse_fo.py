@@ -34,6 +34,12 @@ def download_latest(folder: Path, lookback: int = 15) -> Path:
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     session = requests.Session()
     session.headers.update(HEADERS)
+    # NSE archive endpoints often require a fresh homepage session/cookie.
+    for landing in ("https://www.nseindia.com/", "https://www.nseindia.com/market-data/live-equity-market"):
+        try:
+            session.get(landing, timeout=25)
+        except requests.RequestException as exc:
+            print(f"NSE session bootstrap warning: {exc}")
     for offset in range(lookback):
         day = today - timedelta(days=offset)
         name = f"BhavCopy_NSE_FO_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
