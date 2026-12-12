@@ -17,6 +17,7 @@ permissions:
 jobs:
   process-nse:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
 
     steps:
       - name: Download repository
@@ -40,57 +41,74 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Download latest available NSE UDiFF Bhavcopy
+      - name: Download historical NSE UDiFF Bhavcopies
         run: |
           mkdir -p data/incoming
           python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
           from datetime import datetime, timedelta
           from zoneinfo import ZoneInfo
           from pathlib import Path
+          import io
           import requests
           import zipfile
 
           folder = Path("data/incoming")
           today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-          headers = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}
-          downloaded = None
+          headers = {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+              "Accept": "*/*",
+              "Referer": "https://www.nseindia.com/"
+          }
 
-          for offset in range(0, 10):
+          def fetch_day(offset):
               day = today - timedelta(days=offset)
-              date_text = day.strftime("%Y%m%d")
-              filename = f"BhavCopy_NSE_CM_0_0_0_{date_text}_F_0000.csv.zip"
+              filename = f"BhavCopy_NSE_CM_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
+              path = folder / filename
+              if path.exists() and zipfile.is_zipfile(path):
+                  return filename, "already cached"
               url = f"https://nsearchives.nseindia.com/content/cm/{filename}"
               try:
-                  response = requests.get(url, headers=headers, timeout=30)
-                  if response.status_code == 200 and zipfile.is_zipfile(__import__("io").BytesIO(response.content)):
-                      path = folder / filename
+                  response = requests.get(url, headers=headers, timeout=25)
+                  if response.status_code == 200 and zipfile.is_zipfile(io.BytesIO(response.content)):
                       path.write_bytes(response.content)
-                      downloaded = path
-                      print(f"Downloaded official NSE file: {filename}")
-                      break
-                  print(f"No published file for {day} (HTTP {response.status_code})")
+                      return filename, "downloaded"
+                  return filename, f"not available (HTTP {response.status_code})"
               except requests.RequestException as error:
-                  print(f"Request failed for {day}: {error}")
+                  return filename, f"request error: {error}"
 
-          if downloaded is None:
-              existing = sorted(folder.glob("BhavCopy_NSE_CM_0_0_0_*_F_0000.csv.zip"))
-              if not existing:
-                  raise SystemExit("No new or existing NSE UDiFF Bhavcopy ZIP was found.")
-              downloaded = existing[-1]
-              print(f"Using existing archive: {downloaded.name}")
+          results = []
+          with ThreadPoolExecutor(max_workers=12) as pool:
+              futures = [pool.submit(fetch_day, offset) for offset in range(430)]
+              for future in as_completed(futures):
+                  results.append(future.result())
 
-          Path("nse_zip_path.txt").write_text(str(downloaded))
+          successful = [name for name, status in results
+                        if status in ("downloaded", "already cached")]
+          print(f"Valid NSE archives available: {len(successful)}")
+          for name, status in sorted(results):
+              if status in ("downloaded", "already cached"):
+                  print(f"{status}: {name}")
+
+          if not successful:
+              raise SystemExit("No valid NSE historical Bhavcopy archives were found.")
           PY
 
-      - name: Process NSE archive
+      - name: Process latest 200 trading sessions
         run: |
           mkdir -p output
-          ZIP_FILE=$(cat nse_zip_path.txt)
-          python src/process_nse_zip.py "$ZIP_FILE" --output-dir output
+          shopt -s nullglob
+          FILES=(data/incoming/BhavCopy_NSE_CM_0_0_0_*_F_0000.csv.zip)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "No NSE archive ZIP files found."
+            exit 1
+          fi
+          python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 200
 
-      - name: Save processed data
+      - name: Save historical dataset
         uses: actions/upload-artifact@v4
         with:
-          name: NSE-Processed-Data
+          name: NSE-Historical-200-Sessions
           path: output/
           if-no-files-found: error
+          retention-days: 90
