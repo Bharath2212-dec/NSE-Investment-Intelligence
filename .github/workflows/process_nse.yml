@@ -13,6 +13,12 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
 
 jobs:
   process-nse:
@@ -117,6 +123,21 @@ jobs:
         run: |
           python src/build_dashboard.py --input output/equities.csv --output-dir output
           python src/quant_engine.py --input output/equities.csv --output-dir output
+
+      - name: Build unified online terminal
+        run: python src/build_terminal.py
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: output
+
+      - name: Deploy online terminal
+        id: deployment
+        uses: actions/deploy-pages@v4
 
       - name: Save historical data and quantitative dashboard
         uses: actions/upload-artifact@v4
