@@ -81,15 +81,17 @@ def build(path: Path, out: Path):
     futures = df[df["instrument_type"].astype(str).str.upper().isin(["IDF", "STF"])].copy()
     if futures.empty:
         raise RuntimeError("No futures rows found in NSE F&O UDiFF archive.")
-    # Use the nearest listed expiry per underlying to avoid mixing expiry contracts.
-    futures = futures.sort_values(["symbol", "expiry"] if "expiry" in futures else ["symbol"])
-    nearest = futures.drop_duplicates("symbol", keep="first").copy()
-    nearest["price_change_pct"] = np.where(
-        nearest.get("open", pd.Series(index=nearest.index, dtype=float)).gt(0),
-        (nearest["close"] / nearest["open"] - 1) * 100, np.nan)
-    nearest["oi_change_pct"] = np.where(
-        (nearest["open_interest"] - nearest["change_in_oi"]).gt(0),
-        nearest["change_in_oi"] / (nearest["open_interest"] - nearest["change_in_oi"]) * 100,
+    # Preserve EVERY listed stock/index futures contract and expiry.
+    # Do not collapse to the nearest expiry: the terminal needs the full contract universe.
+    futures = futures.sort_values(
+        ["instrument_type", "symbol", "expiry"] if "expiry" in futures else ["instrument_type", "symbol"]
+    ).copy()
+    futures["price_change_pct"] = np.where(
+        futures.get("open", pd.Series(index=futures.index, dtype=float)).gt(0),
+        (futures["close"] / futures["open"] - 1) * 100, np.nan)
+    futures["oi_change_pct"] = np.where(
+        (futures["open_interest"] - futures["change_in_oi"]).gt(0),
+        futures["change_in_oi"] / (futures["open_interest"] - futures["change_in_oi"]) * 100,
         np.nan)
     def label(row):
         p, oi = row["price_change_pct"], row["change_in_oi"]
@@ -99,9 +101,12 @@ def build(path: Path, out: Path):
         if p > 0 and oi < 0: return "SHORT COVERING"
         if p < 0 and oi < 0: return "LONG UNWINDING"
         return "NEUTRAL"
-    nearest["futures_positioning"] = nearest.apply(label, axis=1)
-    nearest["data_as_of"] = nearest["trading_date"].dt.strftime("%Y-%m-%d")
-    nearest.to_csv(out / "fo_futures_scan.csv", index=False)
+    futures["futures_positioning"] = futures.apply(label, axis=1)
+    futures["contract_class"] = futures["instrument_type"].map(
+        {"IDF": "INDEX FUTURE", "STF": "STOCK FUTURE"}
+    ).fillna("FUTURE")
+    futures["data_as_of"] = futures["trading_date"].dt.strftime("%Y-%m-%d")
+    futures.to_csv(out / "fo_futures_scan.csv", index=False)
 
     options = df[df["instrument_type"].astype(str).str.upper().isin(["IDO", "STO"])].copy()
     if not options.empty and {"option_type", "strike", "expiry"}.issubset(options.columns):
