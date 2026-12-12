@@ -85,7 +85,7 @@ jobs:
 
           results = []
           with ThreadPoolExecutor(max_workers=12) as pool:
-              futures = [pool.submit(fetch_day, offset) for offset in range(430)]
+              futures = [pool.submit(fetch_day, offset) for offset in range(1900)]
               for future in as_completed(futures):
                   results.append(future.result())
 
@@ -100,7 +100,7 @@ jobs:
               raise SystemExit("No valid NSE historical Bhavcopy archives were found.")
           PY
 
-      - name: Process latest 200 trading sessions
+      - name: Process up to 1,000 trading sessions (approximately four years)
         run: |
           mkdir -p output
           shopt -s nullglob
@@ -109,7 +109,7 @@ jobs:
             echo "No NSE archive ZIP files found."
             exit 1
           fi
-          python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 200
+          python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 1000
 
       - name: Download and analyse NSE F&O end-of-day reports
         run: python src/process_nse_fo.py --output-dir output --lookback-days 15
