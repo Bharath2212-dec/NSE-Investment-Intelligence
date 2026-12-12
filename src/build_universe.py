@@ -31,6 +31,7 @@ def build(output_dir):
     if not cash_path.exists():
         raise SystemExit("Missing all_securities.csv; run process_nse_zip.py first.")
     cash = pd.read_csv(cash_path, low_memory=False)
+    if "security_name" not in cash: cash["security_name"] = ""
     if cash.empty: raise SystemExit("No cash-market securities found.")
     cash["trading_date"] = pd.to_datetime(cash["trading_date"], errors="coerce")
     latest = cash["trading_date"].max()
@@ -48,6 +49,66 @@ def build(output_dir):
         "turnover", "open_interest", "contract_name", "trading_date"
     ]].copy()
 
+    # Prefer the official NSE daily CM security master so listed instruments
+    # that did not trade on the latest session are still discoverable.
+    master_path = out / "nse_security_master.csv"
+    if master_path.exists():
+        try:
+            master = pd.read_csv(master_path, low_memory=False)
+            def find_col(frame, aliases):
+                normalized = {re.sub(r"[^a-z0-9]", "", str(c).lower()): c for c in frame.columns}
+                for alias in aliases:
+                    key = re.sub(r"[^a-z0-9]", "", alias.lower())
+                    if key in normalized: return normalized[key]
+                return None
+            sym_col = find_col(master, ["TckrSymb", "symbol", "trading_symbol"])
+            if sym_col:
+                ser_col = find_col(master, ["SctySrs", "series"])
+                isin_col = find_col(master, ["ISIN", "isin_code"])
+                name_col = find_col(master, ["FinInstrmNm", "security_name", "securityname", "SctyNm"])
+                type_col = find_col(master, ["FinInstrmTp", "instrument_type"])
+                cat_col = find_col(master, ["SctyCtgy", "security_category", "SctySubTyp", "security_sub_type"])
+                status_col = find_col(master, ["SctySts", "security_status", "status"])
+                m = pd.DataFrame()
+                m["symbol"] = master[sym_col].astype(str).str.strip()
+                m["series"] = master[ser_col].astype(str).str.strip() if ser_col else "EQ"
+                m["isin"] = master[isin_col].astype(str).str.strip() if isin_col else ""
+                m["security_name"] = master[name_col].astype(str).str.strip() if name_col else ""
+                m["master_type"] = master[type_col].astype(str).str.strip() if type_col else ""
+                m["master_category"] = master[cat_col].astype(str).str.strip() if cat_col else ""
+                if status_col:
+                    active = master[status_col].astype(str).str.upper()
+                    if active.str.contains("ACTIVE|ACT|A", regex=True).any():
+                        m = m[active.str.contains("ACTIVE|ACT|A", regex=True)].copy()
+                m = m[m["symbol"].ne("") & m["symbol"].ne("NAN")].drop_duplicates(["symbol", "series", "isin"])
+                prices = cash.drop_duplicates(["symbol", "series", "isin"], keep="last")
+                m = m.merge(prices[["symbol", "series", "isin", "open", "high", "low", "close", "volume", "turnover", "trading_date"]],
+                            on=["symbol", "series", "isin"], how="left", suffixes=("", "_price"))
+                if "trading_date" not in m: m["trading_date"] = None
+                def classify_master(row):
+                    text = " ".join([str(row.get("security_name", "")), str(row.get("symbol", "")),
+                                     str(row.get("master_type", "")), str(row.get("master_category", ""))])
+                    if ETF_PATTERN.search(text):
+                        if GOLD_PATTERN.search(text): return "ETF", "Gold ETF"
+                        if SILVER_PATTERN.search(text): return "ETF", "Silver ETF"
+                        return "ETF", "Other / Index / Sector ETF"
+                    if REIT_PATTERN.search(text): return "REIT", "Listed REIT"
+                    if INVIT_PATTERN.search(text): return "InvIT", "Listed InvIT"
+                    return classify_cash(row)
+                labels = m.apply(lambda r: pd.Series(classify_master(r)), axis=1)
+                m["asset_class"], m["category"] = labels[0], labels[1]
+                m["instrument_type"] = "CASH"
+                m["expiry"] = None
+                m["open_interest"] = None
+                m["contract_name"] = None
+                cash_rows = m[["symbol", "security_name", "isin", "asset_class", "category", "series",
+                               "instrument_type", "expiry", "open", "high", "low", "close", "volume",
+                               "turnover", "open_interest", "contract_name", "trading_date"]].copy()
+                print("Official NSE master instruments:", len(cash_rows))
+            else:
+                print("WARNING: Security master has no recognized symbol column; using Bhavcopy universe.")
+        except Exception as exc:
+            print("WARNING: Could not parse official NSE security master:", exc)
     fo_path = out / "fo_bhavcopy.csv"
     fo_rows = pd.DataFrame()
     if fo_path.exists():
