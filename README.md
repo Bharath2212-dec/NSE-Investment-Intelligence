@@ -1,41 +1,37 @@
-
 # NSE Investment Intelligence
 
 Cloud-based NSE Investment Analysis and Automation System.
 
-## Data Source
-Official NSE daily market reports.
+## Data sources and frequency
 
-Initial dataset: PR101226.zip
+- **Historical baseline:** official NSE daily market reports processed by the existing GitHub Actions pipeline.
+- **Live-data extension:** optional, separate Angel One SmartAPI read-only WebSocket service in `live_service/`.
+- The live service is not active until an eligible Angel One account/API key is configured and the service is deployed on an always-on cloud host.
+- Do not treat the static GitHub Pages dashboard or scheduled GitHub Actions as a real-time data server.
 
 ## Features
-- NSE equity tracking
-- ETF tracking
+
+- NSE equity and ETF tracking
 - Daily price history
 - 20, 50 and 200-day moving averages
-- RSI and MACD
-- Sharpe ratio
-- Annualised volatility
-- Maximum drawdown
+- RSI, MACD, Sharpe ratio, annualised volatility and maximum drawdown
 - Buy / Hold / Sell research signals
-- Automated cloud updates
-- Excel dashboard
+- F&O end-of-day scans and options open-interest analysis
+- Automated cloud updates and company supply-chain disclosure research
+- Optional Angel One live market-data bridge (read-only; no order execution)
+
+## Angel One live service
+
+See [live service setup](live_service/README.md) and [integration rollout plan](docs/ANGELONE_LIVE_FEED_PLAN.md).
+
+The service exposes read-only health, snapshot and WebSocket endpoints. Credentials belong only in the private environment-variable settings of the backend host. Never put broker credentials in GitHub files, GitHub Pages, browser code, or chat.
 
 ## Technology
-- Python
-- Pandas
-- GitHub Actions
-- Excel
 
-## Data Frequency
-Daily end-of-day data. Not a real-time trading system.
+- Python, Pandas, NumPy
+- GitHub Actions and GitHub Pages for the EOD pipeline
+- FastAPI, Uvicorn and Angel One SmartAPI for the optional live service
 
 ## Disclaimer
-Signals are for research purposes only and do not guarantee investment returns.
 
-
-## Independent public-data validation
-- TejHQ's public `tejhq/indian-markets` Hugging Face dataset is used as a secondary end-of-day price cross-check.
-- The workflow compares the latest common trading date and matching NSE EQ symbols against the project's official NSE Bhavcopy data.
-- Validation is supplementary: it does not replace NSE as the primary source, and missing/stale public snapshots are reported rather than silently treated as confirmed.
-- TejHQ documents its public price, adjusted-price, corporate-action, delivery and metrics datasets. Its F&O tree is private, so this project will source F&O reports separately from NSE.
+Signals and analytics are for research purposes only. They are not guaranteed forecasts or personalized investment advice. Live data may be delayed, incomplete or disconnected; check timestamps and feed health before relying on it.

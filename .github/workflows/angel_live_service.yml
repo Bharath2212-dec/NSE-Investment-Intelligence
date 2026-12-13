@@ -1,0 +1,65 @@
+name: Angel One Live Service Checks
+
+on:
+  push:
+    branches: ["feature/angelone-live-feed"]
+    paths:
+      - "live_service/**"
+      - ".github/workflows/angel_live_service.yml"
+  pull_request:
+    paths:
+      - "live_service/**"
+      - ".github/workflows/angel_live_service.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-live-service:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download repository source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/zipball/$SOURCE_REF" \
+            -o "$RUNNER_TEMP/source.zip"
+          mkdir -p "$RUNNER_TEMP/source"
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/source"
+          source_root="$(find "$RUNNER_TEMP/source" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -n "$source_root"
+          cp -a "$source_root"/. "$GITHUB_WORKSPACE"/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: live_service/requirements.txt
+      - name: Install service dependencies
+        working-directory: live_service
+        run: pip install -r requirements.txt
+      - name: Compile service
+        working-directory: live_service
+        run: python -m py_compile app.py
+      - name: Verify health and safe status without broker credentials
+        working-directory: live_service
+        run: |
+          python - <<'PY'
+          import os
+          for key in ("ANGEL_API_KEY", "ANGEL_CLIENT_CODE", "ANGEL_PIN", "ANGEL_TOTP_SECRET"):
+              os.environ.pop(key, None)
+          from fastapi.testclient import TestClient
+          from app import app
+          with TestClient(app) as client:
+              assert client.get("/health").status_code == 200
+              status = client.get("/api/live/status").json()
+              assert status["provider"] == "Angel One SmartAPI"
+              assert status["authenticated"] is False
+              assert client.get("/api/live/snapshot").json()["count"] == 0
+          print("Live service smoke test passed without credentials.")
+          PY
