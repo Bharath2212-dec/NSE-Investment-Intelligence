@@ -232,15 +232,27 @@ def run(output_dir):
             pass
         if fresh:
             docs = cached.get("documents", [])
+            if "candidates" in cached and "evidence" in cached:
+                all_candidates.extend(cached.get("candidates", []))
+                all_evidence.extend(cached.get("evidence", []))
+                for doc in docs:
+                    all_sources.append({
+                        "company_symbol": symbol, "source_type": "discovered_annual_report_or_BRSR",
+                        "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": "",
+                        "source_status": "cached_extraction"
+                    })
+                if index % 25 == 0:
+                    print(f"Discovery progress: {index}/{len(companies)} companies")
+                continue
         else:
             try:
                 docs = search_documents(session, symbol, name)
             except Exception as exc:
                 print(f"[{index}/{len(companies)}] {symbol}: search unavailable: {clean(exc)[:100]}")
                 docs = []
-            cache[symbol] = {"checked_at": now.isoformat(), "documents": docs}
             refreshed += 1
             time.sleep(0.35)
+        company_candidates, company_evidence = [], []
         for doc in docs[:MAX_PDFS_PER_COMPANY]:
             source = {
                 "company_symbol": symbol, "source_type": "discovered_annual_report_or_BRSR",
@@ -249,9 +261,15 @@ def run(output_dir):
             }
             all_sources.append(source)
             candidates, evidence, status = extract_pdf(symbol, name, doc, session)
-            all_candidates.extend(candidates)
-            all_evidence.extend(evidence)
+            company_candidates.extend(candidates)
+            company_evidence.extend(evidence)
             source["source_status"] = status
+        all_candidates.extend(company_candidates)
+        all_evidence.extend(company_evidence)
+        cache[symbol] = {
+            "checked_at": cached_at if fresh else now.isoformat(),
+            "documents": docs, "candidates": company_candidates, "evidence": company_evidence
+        }
         if index % 25 == 0:
             print(f"Discovery progress: {index}/{len(companies)} companies")
     save_cache(cache)
