@@ -1,0 +1,52 @@
+# Google Cloud Build pipeline for the Angel One read-only Cloud Run service.
+# Configure a Cloud Build GitHub trigger for branch feature/angelone-live-feed.
+# Store broker credentials in Secret Manager; never in substitutions or source files.
+substitutions:
+  _REGION: asia-south1
+  _SERVICE: nse-angel-live
+  _AR_REPO: nse-investment
+  _MIN_INSTANCES: "1"
+  _MAX_INSTANCES: "1"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  - id: Build container
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/angel-live:$COMMIT_SHA
+      - ./live_service
+
+  - id: Push container
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/angel-live:$COMMIT_SHA
+
+  - id: Deploy private Cloud Run service
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/angel-live:$COMMIT_SHA
+      - --region=${_REGION}
+      - --platform=managed
+      - --port=8000
+      - --cpu=1
+      - --memory=1Gi
+      - --concurrency=1000
+      - --min=${_MIN_INSTANCES}
+      - --max=${_MAX_INSTANCES}
+      - --timeout=3600
+      - --no-cpu-throttling
+      - --no-allow-unauthenticated
+      - --set-env-vars=LOG_LEVEL=INFO,ANGEL_SYMBOLS=RELIANCE-EQ\,TCS-EQ\,HDFCBANK-EQ\,ICICIBANK-EQ\,INFY-EQ\,SBIN-EQ\,ITC-EQ\,LT-EQ\,AXISBANK-EQ\,BAJFINANCE-EQ
+      - --set-secrets=ANGEL_API_KEY=angel-api-key:latest,ANGEL_CLIENT_CODE=angel-client-code:latest,ANGEL_PIN=angel-pin:latest,ANGEL_TOTP_SECRET=angel-totp-secret:latest
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/angel-live:$COMMIT_SHA
