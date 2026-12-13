@@ -1,0 +1,50 @@
+name: Angel One Live Service Checks
+
+on:
+  push:
+    branches: ["feature/angelone-live-feed"]
+    paths:
+      - "live_service/**"
+      - ".github/workflows/angel_live_service.yml"
+  pull_request:
+    paths:
+      - "live_service/**"
+      - ".github/workflows/angel_live_service.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-live-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: live_service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: live_service/requirements.txt
+      - name: Install service dependencies
+        run: pip install -r requirements.txt
+      - name: Compile service
+        run: python -m py_compile app.py
+      - name: Verify health and safe status without broker credentials
+        run: |
+          python - <<'PY'
+          import os
+          for key in ("ANGEL_API_KEY", "ANGEL_CLIENT_CODE", "ANGEL_PIN", "ANGEL_TOTP_SECRET"):
+              os.environ.pop(key, None)
+          from fastapi.testclient import TestClient
+          from app import app
+          with TestClient(app) as client:
+              assert client.get("/health").status_code == 200
+              status = client.get("/api/live/status").json()
+              assert status["provider"] == "Angel One SmartAPI"
+              assert status["authenticated"] is False
+              assert client.get("/api/live/snapshot").json()["count"] == 0
+          print("Live service smoke test passed without credentials.")
+          PY
