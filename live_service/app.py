@@ -39,6 +39,7 @@ state: dict[str, Any] = {
 latest: dict[str, dict[str, Any]] = {}
 clients: set[WebSocket] = set()
 recent: deque[dict[str, Any]] = deque(maxlen=5000)
+sequence = 0
 lock = threading.Lock()
 feed_thread: threading.Thread | None = None
 
@@ -112,12 +113,15 @@ def run_feed() -> None:
 
         def on_data(wsapp, message):
             # SmartWebSocketV2 decodes binary packets into a dictionary.
+            global sequence
             if not isinstance(message, dict):
                 return
             item = dict(message)
             item["received_at"] = datetime.now(timezone.utc).isoformat()
             token = str(item.get("token", ""))
             with lock:
+                sequence += 1
+                item["_sequence"] = sequence
                 latest[token] = item
                 recent.append(item)
             state["last_message_at"] = item["received_at"]
@@ -175,16 +179,21 @@ async def market_stream(websocket: WebSocket):
     await websocket.accept()
     clients.add(websocket)
     try:
-        cursor = len(recent)
+        # Sequence IDs keep streaming correctly after the bounded 5,000-tick
+        # replay buffer fills; deque length alone stops advancing at maxlen.
+        with lock:
+            cursor = sequence
         while True:
             await asyncio.sleep(0.5)
             with lock:
-                batch = list(recent)[cursor:]
-                cursor = len(recent)
+                batch = [item for item in recent if int(item.get("_sequence", 0)) > cursor]
+                if batch:
+                    cursor = int(batch[-1]["_sequence"])
+                status = dict(state)
             if batch:
                 await websocket.send_text(json.dumps({"type": "ticks", "data": batch}))
             else:
-                await websocket.send_text(json.dumps({"type": "heartbeat", "status": state}))
+                await websocket.send_text(json.dumps({"type": "heartbeat", "status": status}))
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
