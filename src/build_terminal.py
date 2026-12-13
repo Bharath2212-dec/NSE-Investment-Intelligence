@@ -78,6 +78,72 @@ button:hover{filter:brightness(1.12)}
 
 /* Multi-year decision history charts */
 .history-panel{padding:16px}.history-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}.history-toolbar .note{margin:4px 0 0}.history-range{display:flex;align-items:center;gap:8px;color:#8fa8be;font-size:10px}.history-range select,#techsymbol{background:#0a1727;color:#e4f1fb;border:1px solid #38516f;border-radius:7px;padding:8px 10px}.history-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}.history-stat{background:#0b1727;border:1px solid rgba(129,176,212,.16);border-radius:8px;padding:10px;min-width:0}.history-stat small{display:block;color:#8ca5bc;font-size:9px;margin-bottom:6px}.history-stat strong{font-size:16px;color:#e8f4ff}.history-price{height:380px}.history-drawdown{height:180px}.history-subhead{font-size:10px;color:#a9c0d4;font-weight:700;letter-spacing:.5px;margin:5px 0 -6px}@media(max-width:700px){.history-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.history-price{height:300px}.history-drawdown{height:160px}}
+
+/* NEON ANALYTICS TERMINAL — full workspace visual system */
+:root{color-scheme:dark;--bg0:#050b17;--bg1:#091426;--panel:#0d1b30;--panel2:#101e35;--line:rgba(130,169,220,.17);--muted:#8da6c2;--cyan:#38d9ef;--blue:#438bff;--violet:#9b6bff;--mint:#42e2b0;--red:#ff718e}
+html{background:var(--bg0)}
+body{background:radial-gradient(ellipse at 16% 0%,rgba(28,92,174,.20),transparent 34%),radial-gradient(ellipse at 92% 18%,rgba(117,57,205,.13),transparent 30%),linear-gradient(145deg,#07101f 0%,#081326 48%,#050b17 100%);color:#e9f3ff;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.01em}
+.topbar{height:68px;padding:0 22px;background:rgba(5,12,25,.94);border-bottom:1px solid rgba(95,148,218,.2);box-shadow:0 8px 35px rgba(0,0,0,.28);backdrop-filter:blur(16px);position:sticky;top:0;z-index:30}
+.brand-mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#16b7d7,#6559ef 70%,#a56aff);box-shadow:0 0 22px rgba(76,137,255,.4);display:grid;place-items:center;font-weight:900;color:#fff}
+.brand h2{font-size:12px;letter-spacing:1.3px;font-weight:850;color:#f0f6ff}
+.brand .muted{font-size:9px;color:#829bb8}
+.global-search{max-width:490px;background:#0d1b30;border:1px solid rgba(109,158,219,.24);border-radius:10px;padding:4px 6px 4px 12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}
+.global-search:focus-within{border-color:rgba(56,217,239,.7);box-shadow:0 0 0 3px rgba(56,217,239,.08),0 0 24px rgba(56,217,239,.1)}
+.global-search input{color:#eff7ff;font-size:12px}.global-search input::placeholder{color:#6f89a7}
+.global-search button{border-radius:7px;background:linear-gradient(120deg,#167dbb,#6359e9);font-size:10px;font-weight:800;padding:9px 15px;box-shadow:0 4px 15px rgba(63,112,230,.24)}
+.top-status{font-size:9px;letter-spacing:1.4px;color:#9eb3cc}.status-dot{background:#e6b75c;box-shadow:0 0 9px rgba(230,183,92,.65)}
+.market-ribbon{height:34px;padding:0 20px;background:rgba(7,17,33,.86);border-bottom:1px solid rgba(103,147,201,.12);display:flex;align-items:center;gap:18px;overflow:hidden}
+.ribbon-label{font-size:8px;letter-spacing:1.3px;color:#718eae;white-space:nowrap}.ribbon-items{gap:20px}.ribbon-item{font-size:9px;color:#93aac4}.ribbon-item b{color:#e5f2ff}.ribbon-item em{color:#5bd9b0;font-style:normal}
+.app-shell{grid-template-columns:194px minmax(0,1fr);min-height:calc(100vh - 102px)}
+.sidebar{top:102px;height:calc(100vh - 102px);padding:14px 10px;background:linear-gradient(180deg,rgba(8,19,37,.98),rgba(6,14,28,.98));border-right:1px solid rgba(112,156,211,.16);gap:4px}
+.side-label{font-size:8px;letter-spacing:1.8px;color:#627f9f;padding:18px 12px 7px}
+.side-link{padding:10px 11px;border-radius:8px;font-size:10px;color:#9bb0ca;transition:all .18s ease}
+.side-link span{font-size:14px;color:#7f9fca}
+.side-link:hover,.side-link.active{background:linear-gradient(100deg,rgba(36,129,201,.22),rgba(123,83,225,.15));border-color:rgba(72,174,240,.23);color:#f5fbff;box-shadow:inset 2px 0 #46d8ee,0 5px 18px rgba(25,87,166,.1)}
+.sidebar-foot{font-size:8px;color:#7089a8;border-color:rgba(112,156,211,.16)}
+.wrap{padding:22px 24px 36px;max-width:1900px}
+.overview-head{margin:4px 0 18px;align-items:center}
+.overview-head h1{font-size:24px;letter-spacing:-.8px;font-weight:850;background:linear-gradient(90deg,#f4f8ff,#a8d8ff 55%,#b99cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.overview-head .note{font-size:10px;color:#829bb8}
+.eyebrow{font-size:8px;letter-spacing:1.7px;color:#58c9e8;font-weight:800}
+.snapshot-chip{background:linear-gradient(120deg,rgba(20,47,78,.85),rgba(31,25,67,.75));border:1px solid rgba(103,153,232,.24);border-radius:10px;padding:10px 13px;box-shadow:0 0 24px rgba(54,104,209,.1)}
+.snapshot-chip small{font-size:8px;letter-spacing:1.2px;color:#8e9fc2}
+.market-state-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.state-card,.terminal-panel,.card,.panel{background:linear-gradient(145deg,rgba(15,31,54,.96),rgba(9,20,37,.97));border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.035);position:relative;overflow:hidden}
+.state-card{padding:15px 16px;min-height:142px}
+.state-card:before,.terminal-panel:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(67,180,255,.42),rgba(160,111,255,.3),transparent);pointer-events:none}
+.state-card:hover,.terminal-panel:hover,.card:hover{border-color:rgba(84,169,240,.3);box-shadow:0 14px 36px rgba(0,0,0,.27),0 0 26px rgba(46,130,220,.07)}
+.regime-value{font-size:23px;letter-spacing:-.7px;text-shadow:0 0 18px rgba(72,205,229,.12)}
+.breadth-main strong{font-size:30px;background:linear-gradient(90deg,#effaff,#63d9ef);-webkit-background-clip:text;background-clip:text;color:transparent}
+.participation-row{font-size:9px;color:#8da8c4;margin:10px 0 4px}
+.universe-big{font-size:29px;background:linear-gradient(90deg,#fff,#a6caff 70%,#b79aff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.overview-grid{gap:12px;margin-bottom:12px}
+.terminal-panel{padding:15px 16px}
+.panel-heading h3{font-size:13px;font-weight:800;color:#eaf4ff;letter-spacing:-.2px}
+.panel-heading .note{font-size:9px;color:#819ab7;line-height:1.55}
+.panel-tag{border-color:rgba(105,157,235,.25);background:rgba(40,90,153,.12);color:#91c9ec}
+.map-chart{height:340px}.compact-chart{height:255px}.factor-matrix-chart{height:450px}
+.factor-matrix-panel{margin-bottom:12px}
+.factor-matrix-meta{font-size:9px;color:#91a9c5}
+.signal-foot{font-size:8px;color:#718ba9;border-color:rgba(120,159,209,.13)}
+.market-method{background:linear-gradient(120deg,rgba(16,29,50,.95),rgba(24,20,49,.8))}
+.method-grid span{background:rgba(7,17,32,.65);border-color:rgba(119,157,212,.12);border-radius:8px;color:#8ea7c2}
+.card,.panel{padding:15px}
+.panel b,.card b{color:#eaf4ff}
+input,select,textarea{background:#09172a!important;border:1px solid rgba(113,157,212,.22)!important;border-radius:7px!important;color:#e7f2ff!important;padding:9px 10px!important;font-size:10px!important}
+input::placeholder{color:#6883a3!important}
+button{border-radius:7px}
+button:not(.side-link){cursor:pointer}
+button:not(.side-link):hover{filter:brightness(1.12)}
+table{font-size:10px}
+th{background:#10213a;color:#8db0d4;font-size:8px;letter-spacing:.8px;text-transform:uppercase;border-bottom:1px solid rgba(103,158,218,.2)}
+td{color:#b5c8de;border-bottom:1px solid rgba(111,148,194,.09)}
+tbody tr:hover{background:rgba(45,113,184,.1)}
+.tab .note{color:#819ab7;font-size:9px}
+.history-panel,.history-toolbar{background:transparent}
+.history-stats>div,.history-stat{background:linear-gradient(145deg,#10213a,#0b172a);border:1px solid var(--line);border-radius:9px;padding:10px}
+@media(max-width:1100px){.market-state-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.app-shell{grid-template-columns:174px minmax(0,1fr)}.wrap{padding:18px}}
+@media(max-width:700px){.topbar{height:auto;min-height:65px;flex-wrap:wrap;padding:10px 12px;gap:9px}.brand{flex:1}.global-search{order:3;max-width:none;width:100%}.market-ribbon{padding:0 12px}.app-shell{grid-template-columns:1fr}.sidebar{position:relative;top:auto;height:auto;display:flex;flex-direction:row;overflow-x:auto;padding:7px;gap:5px;border-right:0;border-bottom:1px solid var(--line)}.side-label,.sidebar-foot{display:none}.side-link{white-space:nowrap;width:auto;flex:0 0 auto;padding:9px}.wrap{padding:14px 11px 26px}.overview-head{align-items:flex-start;flex-direction:column}.overview-head h1{font-size:21px}.market-state-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.state-card{padding:12px;min-height:132px}.overview-grid{grid-template-columns:1fr}.map-chart{height:300px}.factor-matrix-chart{height:550px}.method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body><header class="topbar"><div class="brand"><div class="brand-mark">N</div><div><h2>NSE INVESTMENT INTELLIGENCE</h2><span id="asof" class="muted">Loading latest EOD snapshot…</span></div></div><div class="global-search"><span class="search-icon">⌕</span><input id="globalSearch" list="companySuggestions" placeholder="Search company, symbol or ETF…" autocomplete="off"><datalist id="companySuggestions"></datalist><button id="globalSearchBtn">Open</button></div><div class="top-status"><span class="status-dot"></span> EOD DATA</div></header>
 <div class="market-ribbon"><span class="ribbon-label">QUANT LEADERS · EOD SNAPSHOT</span><div id="ribbonItems" class="ribbon-items"><span class="ribbon-item">Loading ranked symbols…</span></div></div>
 <div class="app-shell"><aside class="sidebar"><div class="side-label">WORKSPACE</div><button class="side-link active" data-tab="overview"><span>▦</span> Market overview</button><button class="side-link" data-tab="company"><span>⌕</span> Company research</button><button class="side-link" data-tab="invest"><span>↗</span> Investment rankings</button><button class="side-link" data-tab="universe"><span>▤</span> Market universe</button><div class="side-label">MARKETS</div><button class="side-link" data-tab="fo"><span>⌁</span> F&O intelligence</button><button class="side-link" data-tab="technical"><span>⌗</span> Technical charts</button><div class="side-label">MY DESK</div><button class="side-link" data-tab="portfolio"><span>▣</span> Portfolio lab</button><button class="side-link" data-tab="alerts"><span>◉</span> Alerts & signals</button><a class="side-link side-anchor" href="supply_chain.html"><span>⌘</span> Supply-chain research</a><div class="sidebar-foot"><span class="status-dot"></span> Research mode · No order execution</div></aside><main class="wrap">
