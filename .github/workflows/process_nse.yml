@@ -106,7 +106,7 @@ jobs:
               raise SystemExit("No valid NSE historical Bhavcopy archives were found.")
           PY
 
-      - name: Process up to 1,000 trading sessions (approximately four years)
+      - name: Process up to 1,250 trading sessions (approximately five years)
         run: |
           mkdir -p output
           shopt -s nullglob
@@ -115,7 +115,7 @@ jobs:
             echo "No NSE archive ZIP files found."
             exit 1
           fi
-          python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 1000
+          python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 1250
 
       - name: Download official NSE listed-security master
         continue-on-error: true
