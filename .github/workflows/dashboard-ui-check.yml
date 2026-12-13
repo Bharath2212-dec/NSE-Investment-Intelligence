@@ -1,0 +1,60 @@
+name: Dashboard UI validation
+
+on:
+  pull_request:
+    paths:
+      - "src/build_terminal.py"
+      - ".github/workflows/dashboard-ui-check.yml"
+  push:
+    branches: ["feature/dashboard-ui-fixes"]
+    paths:
+      - "src/build_terminal.py"
+      - ".github/workflows/dashboard-ui-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/zipball/$SOURCE_REF" \
+            -o "$RUNNER_TEMP/source.zip"
+          mkdir -p "$RUNNER_TEMP/source"
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/source"
+          source_root="$(find "$RUNNER_TEMP/source" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          cp -a "$source_root"/. "$GITHUB_WORKSPACE"/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install build dependencies
+        run: pip install pandas numpy
+      - name: Compile Python and embedded dashboard JavaScript
+        run: |
+          python -m py_compile src/build_terminal.py
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          tree = ast.parse(Path("src/build_terminal.py").read_text(encoding="utf-8"))
+          html = next(
+              ast.literal_eval(node.value)
+              for node in ast.walk(tree)
+              if isinstance(node, ast.Assign)
+              and any(isinstance(t, ast.Name) and t.id == "html" for t in node.targets)
+          )
+          scripts = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/dashboard.js").write_text(scripts, encoding="utf-8")
+          print("Extracted embedded dashboard JavaScript.")
+          PY
+          node --check /tmp/dashboard.js
