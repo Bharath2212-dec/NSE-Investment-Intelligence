@@ -72,7 +72,7 @@ def resolve_tokens(symbols: list[str]) -> list[dict[str, Any]]:
     return [{"exchangeType": 1, "tokens": list(found.values())}] if found else []
 
 
-def run_feed() -> None:
+def _run_feed_once() -> None:
     try:
         from SmartApi import SmartConnect
         from SmartApi.smartWebSocketV2 import SmartWebSocketV2
@@ -132,6 +132,7 @@ def run_feed() -> None:
 
         def on_close(wsapp):
             state["connected"] = False
+            state["authenticated"] = False
             log.warning("Angel One WebSocket closed")
 
         sws.on_open = on_open
@@ -144,6 +145,18 @@ def run_feed() -> None:
         state["authenticated"] = False
         state["last_error"] = str(exc)[:500]
         log.exception("Live feed startup failed")
+
+
+def run_feed() -> None:
+    """Reconnect after disconnects with bounded exponential backoff."""
+    delay = 2
+    while True:
+        _run_feed_once()
+        state["connected"] = False
+        state["authenticated"] = False
+        log.warning("Live feed stopped; reconnecting in %s seconds", delay)
+        time.sleep(delay)
+        delay = min(delay * 2, 60)
 
 
 @app.on_event("startup")
