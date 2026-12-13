@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: "30 14 * * 1-5"
   push:
+    branches:
+      - main
     paths:
       - "data/incoming/*.zip"
       - "src/**"
