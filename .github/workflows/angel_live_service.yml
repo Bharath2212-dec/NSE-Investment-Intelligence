@@ -24,8 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Avoid fetching GitHub's synthetic PR merge ref, which was stale.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Checkout the named source branch for PRs; do not pass a commit SHA as a ref.
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
