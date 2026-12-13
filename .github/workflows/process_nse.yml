@@ -114,6 +114,7 @@ jobs:
         run: python src/download_nse_security_master.py --output-dir output --lookback-days 12
 
       - name: Download and analyse NSE F&O end-of-day reports
+        continue-on-error: true
         run: python src/process_nse_fo.py --output-dir output --lookback-days 15
 
       - name: Cross-check NSE prices against TejHQ public archive
