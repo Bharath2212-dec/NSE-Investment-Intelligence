@@ -144,6 +144,9 @@ jobs:
       - name: Build company supply-chain intelligence
         run: python src/build_supply_chain.py --output-dir output
 
+      - name: Build NSE sector rotation analytics
+        run: python src/sector_rotation.py --output-dir output --calendar-days 430
+
       - name: Build unified online terminal
         run: python src/build_terminal.py
 
