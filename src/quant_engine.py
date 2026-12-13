@@ -91,6 +91,10 @@ def _metrics_for_symbol(group):
     recent_high = high.tail(200).max()
     distance_high = (last / recent_high - 1) * 100 if recent_high else np.nan
     ret_1m, ret_3m, ret_6m, ret_200 = period_return(21), period_return(63), period_return(126), period_return(200)
+    ret_1y, ret_3y, ret_5y = period_return(252), period_return(756), period_return(1250)
+    full_wealth = (1 + ret).cumprod()
+    full_drawdown = full_wealth / full_wealth.cummax() - 1
+    max_dd_5y = full_drawdown.min() * 100 if len(full_drawdown) else np.nan
     trend = sum([bool(pd.notna(sma[n]) and last > sma[n]) for n in (20, 50, 100, 200)])
     trend_stack = bool(pd.notna(sma[200]) and sma[20] > sma[50] > sma[100] > sma[200])
     return {
@@ -99,6 +103,8 @@ def _metrics_for_symbol(group):
         "close": last, "day_change_pct": (last / prev - 1) * 100,
         "return_1m_pct": ret_1m, "return_3m_pct": ret_3m,
         "return_6m_pct": ret_6m, "return_200d_pct": ret_200,
+        "return_1y_pct": ret_1y, "return_3y_pct": ret_3y, "return_5y_pct": ret_5y,
+        "max_drawdown_full_history_pct": max_dd_5y,
         "sma20": sma[20], "sma50": sma[50], "sma100": sma[100], "sma200": sma[200],
         "trend_alignment_0_4": trend, "bullish_ma_stack": trend_stack,
         "rsi14": rsi.iloc[-1], "macd": macd.iloc[-1],
@@ -153,6 +159,13 @@ def build(input_csv, output_dir):
             ((1 + market_proxy.tail(63).dropna()).prod() - 1) * 100
             if len(market_proxy.tail(63).dropna()) >= 40 else np.nan
         )
+        for horizon, label in ((21, "1m"), (63, "3m"), (126, "6m")):
+            forward = (g["close"].shift(-horizon) / g["close"] - 1).replace([np.inf, -np.inf], np.nan).dropna() * 100
+            item["forecast_" + label + "_median_pct"] = float(forward.median()) if len(forward) else np.nan
+            item["forecast_" + label + "_bear_pct"] = float(forward.quantile(0.25)) if len(forward) else np.nan
+            item["forecast_" + label + "_bull_pct"] = float(forward.quantile(0.75)) if len(forward) else np.nan
+            item["forecast_" + label + "_prob_positive_pct"] = float((forward > 0).mean() * 100) if len(forward) else np.nan
+            item["forecast_" + label + "_samples"] = int(len(forward))
         records.append(item)
 
     m = pd.DataFrame(records)
@@ -255,14 +268,19 @@ def build(input_csv, output_dir):
     m[m["signal"] == "SELL"].to_csv(out / "sell_review.csv", index=False)
     m[m["signal"] == "HOLD"].to_csv(out / "hold_watchlist.csv", index=False)
 
-    # Keep price history for interactive stock-level charts.
-    history = {}
+    # Compact five-year history with one shared trading-date axis.
+    history_dates = sorted(df["trading_date"].dropna().unique())[-1250:]
+    history_close = {}
+    date_index = {pd.Timestamp(day): i for i, day in enumerate(history_dates)}
+    eligible_symbols = set(m["symbol"])
     for symbol, g in groups.items():
-        if symbol in set(m["symbol"]):
-            history[symbol] = [
-                [row.trading_date.strftime("%Y-%m-%d"), _safe_float(row.close)]
-                for row in g.tail(200).itertuples()
-            ]
+        if symbol in eligible_symbols:
+            values = [None] * len(history_dates)
+            for row in g.tail(1250).itertuples():
+                idx = date_index.get(pd.Timestamp(row.trading_date))
+                if idx is not None:
+                    values[idx] = _safe_float(row.close)
+            history_close[symbol] = values
 
     clean = m.replace({np.nan: None}).to_dict(orient="records")
     day_up = int((m["day_change_pct"] > 0).sum())
@@ -277,7 +295,11 @@ def build(input_csv, output_dir):
         "market_proxy": "Equal-weight average daily return of available EQ symbols; not an official NSE index",
         "methodology": "Cross-sectional percentile composite: momentum 30%, trend 20%, risk 20%, liquidity 15%, stability 15%. No fundamental or news data included.",
         "stocks": clean,
-        "history": history
+        "history_dates": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in history_dates],
+        "history_close": history_close,
+        "history_years_target": 5,
+        "forecast_method": "Historical forward-return analogs: median and 25th/75th percentile of available past forward 21/63/126-session returns; positive-return frequency is descriptive, not calibrated.",
+        "history": {}
     }
     (out / "quant_dashboard_data.json").write_text(json.dumps(payload, allow_nan=False), encoding="utf-8")
 
@@ -319,10 +341,11 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{padding:9px 8px;b
 </section></main>
 <script>
 let DATA;
+function chartHistory(symbol){const vals=DATA.history_close?.[symbol]||[];return vals.map((v,i)=>[DATA.history_dates[i],v]).filter(x=>x[1]!=null)}
 const fmt=(v,n=2)=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toFixed(n);
 function plot(id,traces,layout={}){Plotly.newPlot(id,traces,{paper_bgcolor:'#101a2b',plot_bgcolor:'#101a2b',font:{color:'#edf4ff',size:11},margin:{t:10,l:45,r:15,b:40},xaxis:{gridcolor:'#25364d'},yaxis:{gridcolor:'#25364d'},...layout},{responsive:true,displaylogo:false});}
 function selected(){return DATA.stocks.find(x=>x.symbol===document.getElementById('symbol').value)}
-function drawStock(){const s=selected();if(!s)return;const h=DATA.history[s.symbol]||[];plot('price',[{x:h.map(x=>x[0]),y:h.map(x=>x[1]),type:'scatter',mode:'lines',name:'Close',line:{color:'#65a9ff',width:2}}],{yaxis:{title:'₹ price',gridcolor:'#25364d'},xaxis:{gridcolor:'#25364d'}});document.getElementById('stockfacts').textContent='SIGNAL '+s.signal+' • '+s.signal_reasons+' • Score '+fmt(s.quant_score_0_100)+' / 100 • 1M '+fmt(s.return_1m_pct)+'% • 3M '+fmt(s.return_3m_pct)+'% • 6M '+fmt(s.return_6m_pct)+'% • RSI '+fmt(s.rsi14)+' • ADX '+fmt(s.adx14)+' • Sharpe '+fmt(s.sharpe_60d)+' • Sortino '+fmt(s.sortino_60d)+' • Beta proxy '+fmt(s.beta_60d_vs_equal_weight_proxy)+' • Max drawdown '+fmt(s.max_drawdown_200d_pct)+'% • Flags: '+s.risk_flags;}
+function drawStock(){const s=selected();if(!s)return;const h=chartHistory(s.symbol);plot('price',[{x:h.map(x=>x[0]),y:h.map(x=>x[1]),type:'scatter',mode:'lines',name:'Close',line:{color:'#65a9ff',width:2}}],{yaxis:{title:'₹ price',gridcolor:'#25364d'},xaxis:{gridcolor:'#25364d'}});document.getElementById('stockfacts').textContent='SIGNAL '+s.signal+' • '+s.signal_reasons+' • Score '+fmt(s.quant_score_0_100)+' / 100 • 1M '+fmt(s.return_1m_pct)+'% • 3M '+fmt(s.return_3m_pct)+'% • 6M '+fmt(s.return_6m_pct)+'% • 1Y '+fmt(s.return_1y_pct)+'% • 3Y '+fmt(s.return_3y_pct)+'% • 5Y '+fmt(s.return_5y_pct)+'% • RSI '+fmt(s.rsi14)+' • ADX '+fmt(s.adx14)+' • Sharpe '+fmt(s.sharpe_60d)+' • Max 5Y drawdown '+fmt(s.max_drawdown_full_history_pct)+'% • Historical analog 1M median / bear–bull '+fmt(s.forecast_1m_median_pct)+'% / '+fmt(s.forecast_1m_bear_pct)+'% to '+fmt(s.forecast_1m_bull_pct)+'%; positive historical windows '+fmt(s.forecast_1m_prob_positive_pct)+'% ('+s.forecast_1m_samples+' samples). 3M median / bear–bull '+fmt(s.forecast_3m_median_pct)+'% / '+fmt(s.forecast_3m_bear_pct)+'% to '+fmt(s.forecast_3m_bull_pct)+'%. Flags: '+s.risk_flags;}
 function renderTable(){const q=document.getElementById('search').value.toLowerCase(),key=document.getElementById('sort').value;const rows=DATA.stocks.filter(x=>x.symbol.toLowerCase().includes(q)).sort((a,b)=>(Number(b[key])||-Infinity)-(Number(a[key])||-Infinity)).slice(0,600);document.getElementById('rows').innerHTML=rows.map(x=>'<tr><td>'+x.symbol+'</td><td class="'+(x.signal==='BUY'?'pos':x.signal==='SELL'?'neg':'')+'">'+x.signal+'</td><td>'+fmt(x.quant_score_0_100)+'</td><td>'+x.signal_reasons+'</td><td>'+fmt(x.return_6m_pct)+'</td><td>'+fmt(x.return_3m_pct)+'</td><td>'+fmt(x.rsi14,1)+'</td><td>'+fmt(x.adx14,1)+'</td><td>'+fmt(x.sharpe_60d)+'</td><td>'+fmt(x.sortino_60d)+'</td><td>'+fmt(x.beta_60d_vs_equal_weight_proxy)+'</td><td>'+fmt(x.realised_volatility_60d_pct)+'</td><td>'+fmt(x.max_drawdown_200d_pct)+'</td><td>'+fmt(x.median_turnover_20d,0)+'</td><td>'+x.risk_flags+'</td></tr>').join('');}
 fetch('quant_dashboard_data.json').then(r=>r.json()).then(d=>{DATA=d;const s=d.stocks;document.getElementById('asof').textContent='DATA AS OF '+d.as_of;document.getElementById('universe').textContent=d.universe_count.toLocaleString();document.getElementById('up').textContent=d.positive_count.toLocaleString();document.getElementById('down').textContent=d.negative_count.toLocaleString();document.getElementById('history').textContent=d.full_history_count.toLocaleString();document.getElementById('topscore').textContent=fmt(s[0]?.quant_score_0_100);const vv=s.map(x=>x.realised_volatility_60d_pct).filter(x=>x!=null).sort((a,b)=>a-b);document.getElementById('vol').textContent=fmt(vv[Math.floor(vv.length/2)])+'%';document.getElementById('buys').textContent=s.filter(x=>x.signal==='BUY').length;document.getElementById('sells').textContent=s.filter(x=>x.signal==='SELL').length;document.getElementById('holds').textContent=s.filter(x=>x.signal==='HOLD').length;
 plot('breadth',[{x:['Up','Down','Flat'],y:[d.positive_count,d.negative_count,s.length-d.positive_count-d.negative_count],type:'bar',marker:{color:['#27d6a0','#fb7185','#718096']}}],{showlegend:false});
@@ -330,7 +353,7 @@ const top=s.slice(0,20).reverse();plot('leaders',[{x:top.map(x=>x.quant_score_0_
 plot('riskmap',[{x:s.map(x=>x.realised_volatility_60d_pct),y:s.map(x=>x.return_3m_pct),text:s.map(x=>x.symbol),mode:'markers',type:'scatter',marker:{size:6,color:s.map(x=>x.quant_score_0_100),colorscale:'Viridis',showscale:true,colorbar:{title:'Score'}},hovertemplate:'%{text}<br>Vol %{x:.1f}%<br>3M %{y:.1f}%<extra></extra>'}],{xaxis:{title:'Annualised realised volatility %'},yaxis:{title:'3M return %'}});
 plot('momentum',[{x:s.map(x=>x.return_6m_pct),y:s.map(x=>x.adx14),text:s.map(x=>x.symbol),mode:'markers',type:'scatter',marker:{size:6,color:s.map(x=>x.quant_score_0_100),colorscale:'Viridis',showscale:true},hovertemplate:'%{text}<br>6M %{x:.1f}%<br>ADX %{y:.1f}<extra></extra>'}],{xaxis:{title:'6M return %'},yaxis:{title:'ADX 14'}});
 const sel=document.getElementById('symbol');s.slice(0,300).forEach(x=>{const o=document.createElement('option');o.value=x.symbol;o.textContent=x.symbol;sel.appendChild(o)});sel.addEventListener('change',drawStock);document.getElementById('refresh').addEventListener('click',drawStock);drawStock();renderTable();document.getElementById('search').addEventListener('input',renderTable);document.getElementById('sort').addEventListener('change',renderTable);
-document.getElementById('method').textContent=d.methodology+' Signals are rule-based end-of-day research labels, not personalized recommendations or trade orders. BUY requires at least 6 of 7 confirmations, score >=75 and at least 180 sessions; SELL requires score <35 and at least 4 of 6 bearish conditions; otherwise HOLD. These thresholds are initial hypotheses and must be backtested before use. Risk-free rate assumption: '+(d.risk_free_rate_assumption*100).toFixed(1)+'% p.a. Beta and relative strength use this equal-weight universe proxy: '+d.market_proxy+'. Current data is price/volume only; it does not contain validated fundamentals, sector classifications, corporate-action-adjusted prices, filings or news. Percentile scores are cross-sectional screens, not forecasts. The 200-session sample is too short to validate a predictive strategy. Before using rankings for investment decisions, we must add corporate-action adjustments, official benchmark returns, fundamentals, out-of-sample backtests, turnover/cost modelling and point-in-time controls.';}).catch(e=>{document.getElementById('asof').textContent='DATA ERROR: '+e.message;});
+document.getElementById('method').textContent=d.methodology+' Signals are rule-based end-of-day research labels, not personalized recommendations or trade orders. BUY requires at least 6 of 7 confirmations, score >=75 and at least 180 sessions; SELL requires score <35 and at least 4 of 6 bearish conditions; otherwise HOLD. These thresholds are initial hypotheses and must be backtested before use. Risk-free rate assumption: '+(d.risk_free_rate_assumption*100).toFixed(1)+'% p.a. Beta and relative strength use this equal-weight universe proxy: '+d.market_proxy+'. Historical forecast ranges are descriptive historical analogs, not calibrated probabilities or guaranteed targets. Five-year history is daily EOD, not intraday. Current data is price/volume only; it does not contain validated fundamentals, sector classifications, corporate-action-adjusted prices, filings or news. Percentile scores are cross-sectional screens, not forecasts. The 200-session sample is too short to validate a predictive strategy. Before using rankings for investment decisions, we must add corporate-action adjustments, official benchmark returns, fundamentals, out-of-sample backtests, turnover/cost modelling and point-in-time controls.';}).catch(e=>{document.getElementById('asof').textContent='DATA ERROR: '+e.message;});
 </script></body></html>'''
     (out / "quant_dashboard.html").write_text(html, encoding="utf-8")
     print("ADVANCED QUANT ENGINE SUCCESSFUL")
