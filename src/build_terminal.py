@@ -127,8 +127,9 @@ function copilotScreen(query){
  specs.forEach(function(sp){
   var key=sp.keys.slice().sort(function(a,b){return b.length-a.length}).find(function(k){return q.indexOf(k)>=0});
   if(!key)return;
-  var m=q.match(/\b(below|under|less than|lt|above|over|greater than|gt)\s*(-?\d+(?:\.\d+)?)/);
-  if(m && q.indexOf(key)<m.index){var op=m[1],v=Number(m[2]),above=["above","over","greater than","gt"].includes(op);rules.push({field:sp.field,label:sp.label,op:above?">":"<",value:v});}
+  var tail=q.slice(q.indexOf(key)+key.length);
+  var m=tail.match(/\b(below|under|less than|lt|above|over|greater than|gt)\s*(-?\d+(?:\.\d+)?)/);
+  if(m){var op=m[1],v=Number(m[2]),above=["above","over","greater than","gt"].includes(op);rules.push({field:sp.field,label:sp.label,op:above?">":"<",value:v});}
  });
  rules.forEach(function(r){rows=rows.filter(function(x){var v=Number(x[r.field]);return isFinite(v)&&(r.op===">"?v>r.value:v<r.value)})});
  if(/high momentum|strong momentum|best momentum/.test(q))rows.sort(function(a,b){return (Number(b.momentum_score)||0)-(Number(a.momentum_score)||0)});
