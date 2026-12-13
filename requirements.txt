@@ -5,3 +5,5 @@ openpyxl
 requests
 polars
 huggingface_hub
+beautifulsoup4
+pymupdf
