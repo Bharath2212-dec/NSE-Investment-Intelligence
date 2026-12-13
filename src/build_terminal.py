@@ -127,7 +127,25 @@ function copilotScreen(query){
  specs.forEach(function(sp){
   var key=sp.keys.slice().sort(function(a,b){return b.length-a.length}).find(function(k){return q.indexOf(k)>=0});
   if(!key)return;
-  var escaped=key.replace(/[.*+?^${}()|[\]\\]/g,"\\function sma(vals,n){return vals.map(function(v,i){if(i<n-1)return null;var a=vals.slice(i-n+1,i+1);return a.reduce(function(s,z){return s+z},0)/n})}");
+  var m=q.match(/\b(below|under|less than|lt|above|over|greater than|gt)\s*(-?\d+(?:\.\d+)?)/);
+  if(m && q.indexOf(key)<m.index){var op=m[1],v=Number(m[2]),above=["above","over","greater than","gt"].includes(op);rules.push({field:sp.field,label:sp.label,op:above?">":"<",value:v});}
+ });
+ rules.forEach(function(r){rows=rows.filter(function(x){var v=Number(x[r.field]);return isFinite(v)&&(r.op===">"?v>r.value:v<r.value)})});
+ if(/high momentum|strong momentum|best momentum/.test(q))rows.sort(function(a,b){return (Number(b.momentum_score)||0)-(Number(a.momentum_score)||0)});
+ else if(/low risk|safest|lower volatility/.test(q))rows.sort(function(a,b){return (Number(a.realised_volatility_60d_pct)||Infinity)-(Number(b.realised_volatility_60d_pct)||Infinity)});
+ else if(/high liquidity|most liquid/.test(q))rows.sort(function(a,b){return (Number(b.median_turnover_20d)||0)-(Number(a.median_turnover_20d)||0)});
+ else rows.sort(function(a,b){return (Number(b.quant_score_0_100)||0)-(Number(a.quant_score_0_100)||0)});
+ if(!rules.length&&!/high momentum|strong momentum|best momentum|low risk|safest|lower volatility|high liquidity|most liquid/.test(q)){
+  var term=q.replace(/^(find|show|compare|analyse|analyze|tell me about)\s+/,"").trim();
+  var match=rows.find(function(x){return norm(x.symbol)===norm(term)})||rows.find(function(x){return norm(x.symbol).includes(norm(term))});
+  if(match)rows=[match];
+ }
+ var summary=rules.length?rules.map(function(r){return r.label+" "+r.op+" "+r.value}).join(" · "):(/high momentum|strong momentum|best momentum/.test(q)?"Sorted by momentum score":/low risk|safest|lower volatility/.test(q)?"Sorted by lower realised volatility":/high liquidity|most liquid/.test(q)?"Sorted by median turnover":"Symbol lookup or top quant-ranked results");
+ return {rows:rows.slice(0,100),summary:summary,count:rows.length,rules:rules};
+}
+function runCopilot(){var q=document.getElementById("copilotQuery").value,result=copilotScreen(q);document.getElementById("copilotSummary").textContent=result.count+" matching stocks · "+result.summary+" · Data: "+(Q.as_of||"latest available EOD snapshot")+".";
+ document.getElementById("copilotRows").innerHTML=result.rows.map(function(x){return "<tr><td>"+esc(x.symbol)+"</td><td>"+esc(x.signal)+"</td><td>"+fmt(x.quant_score_0_100)+"</td><td>"+fmt(x.return_6m_pct)+"</td><td>"+fmt(x.rsi14,1)+"</td><td>"+fmt(x.realised_volatility_60d_pct)+"</td><td>"+fmt(x.sharpe_60d)+"</td><td>"+esc(x.risk_flags)+"</td><td>"+esc(x.data_quality_flag)+"</td></tr>"}).join("")||'<tr><td colspan="9">No matches. Try "RSI below 35" or "high momentum stocks".</td></tr>'}
+function sma(vals,n){return vals.map(function(v,i){if(i<n-1)return null;var a=vals.slice(i-n+1,i+1);return a.reduce(function(s,z){return s+z},0)/n})}");
   var re=new RegExp(escaped+"[^0-9-]{0,24}(below|under|less than|lt|above|over|greater than|gt)\\s*(-?\\d+(?:\\.\\d+)?)");
   var m=q.match(re);
   if(!m){re=new RegExp("(below|under|less than|lt|above|over|greater than|gt)\\s*(-?\\d+(?:\\.\\d+)?)[^a-z]{0,12}"+escaped);m=q.match(re);if(m){var tmp=m[1];m=[m[0],m[1],m[2]]}}
