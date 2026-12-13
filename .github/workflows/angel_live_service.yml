@@ -18,9 +18,6 @@ permissions:
 jobs:
   check-live-service:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: live_service
     steps:
       - name: Download repository source
         env:
@@ -44,10 +41,13 @@ jobs:
           cache: pip
           cache-dependency-path: live_service/requirements.txt
       - name: Install service dependencies
+        working-directory: live_service
         run: pip install -r requirements.txt
       - name: Compile service
+        working-directory: live_service
         run: python -m py_compile app.py
       - name: Verify health and safe status without broker credentials
+        working-directory: live_service
         run: |
           python - <<'PY'
           import os
