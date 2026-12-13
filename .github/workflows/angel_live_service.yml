@@ -22,10 +22,22 @@ jobs:
       run:
         working-directory: live_service
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Checkout the named source branch for PRs; do not pass a commit SHA as a ref.
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - name: Download repository source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/zipball/$SOURCE_REF" \
+            -o "$RUNNER_TEMP/source.zip"
+          mkdir -p "$RUNNER_TEMP/source"
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/source"
+          source_root="$(find "$RUNNER_TEMP/source" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -n "$source_root"
+          cp -a "$source_root"/. "$GITHUB_WORKSPACE"/
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
