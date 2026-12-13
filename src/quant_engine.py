@@ -91,7 +91,7 @@ def _metrics_for_symbol(group):
     recent_high = high.tail(200).max()
     distance_high = (last / recent_high - 1) * 100 if recent_high else np.nan
     ret_1m, ret_3m, ret_6m, ret_200 = period_return(21), period_return(63), period_return(126), period_return(200)
-    ret_1y, ret_3y, ret_5y = period_return(252), period_return(756), period_return(1250)
+    ret_1y, ret_3y, ret_5y = period_return(252), period_return(756), period_return(1249)
     full_wealth = (1 + ret).cumprod()
     full_drawdown = full_wealth / full_wealth.cummax() - 1
     max_dd_5y = full_drawdown.min() * 100 if len(full_drawdown) else np.nan
