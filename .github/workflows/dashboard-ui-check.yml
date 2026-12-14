@@ -65,3 +65,30 @@ jobs:
           print("Extracted embedded dashboard JavaScript.")
           PY
           node --check /tmp/dashboard.js
+      - name: Test split-payload rewrite against generated terminal HTML
+        run: |
+          python - <<'PY'
+          import ast, json
+          from pathlib import Path
+          tree = ast.parse(Path("src/build_terminal.py").read_text(encoding="utf-8"))
+          html = next(ast.literal_eval(node.value) for node in ast.walk(tree)
+                      if isinstance(node, ast.Assign)
+                      and any(isinstance(t, ast.Name) and t.id == "html" for t in node.targets))
+          out = Path("output")
+          out.mkdir(exist_ok=True)
+          (out / "index.html").write_text(html, encoding="utf-8")
+          (out / "terminal_data.json").write_text(json.dumps({"universe": [], "futures": [], "options": [], "oi": [], "fo_status": [], "fundamentals": {}, "supply_chain": {}}), encoding="utf-8")
+          (out / "quant_dashboard_data.json").write_text(json.dumps({"stocks": []}), encoding="utf-8")
+          (out / "quant_history.json").write_text(json.dumps({"history_dates": [], "history_close": {}}), encoding="utf-8")
+          PY
+          python src/split_terminal_payload.py
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("output/index.html").read_text(encoding="utf-8")
+          scripts = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/dashboard-progressive.js").write_text(scripts, encoding="utf-8")
+          assert 'fetch("terminal_data.json"' not in scripts
+          assert 'terminal_universe.json' in scripts
+          assert 'terminal_derivatives.json' in scripts
+          PY
+          node --check /tmp/dashboard-progressive.js
