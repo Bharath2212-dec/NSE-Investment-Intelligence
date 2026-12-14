@@ -169,13 +169,25 @@ jobs:
       - name: Build unified online terminal
         run: python src/build_terminal.py
 
+      - name: Stage lean public website
+        run: |
+          set -euo pipefail
+          mkdir -p public-site
+          for file in index.html terminal_data.json quant_dashboard_data.json quant_history.json; do
+            test -s "output/$file"
+            cp "output/$file" public-site/
+          done
+          echo "Public Pages payload:"
+          du -ah public-site | sort -h
+          echo "Full research datasets remain in the separate workflow artifact."
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: output
+          path: public-site
 
       - name: Deploy online terminal
         id: deployment
