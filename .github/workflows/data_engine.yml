@@ -132,7 +132,7 @@ jobs:
           set -euo pipefail
           test -s output/equities.csv
           mkdir -p data-engine-output
-          cp output/equities.csv data-engine-output/
+          cp output/equities.csv output/all_securities.csv output/other_securities.csv output/data_summary.csv data-engine-output/
           for file in output/nse_security_master.csv output/fo_*.csv output/tej_validation.json; do
             if [ -s "$file" ]; then cp "$file" data-engine-output/; fi
           done
