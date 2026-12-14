@@ -286,14 +286,14 @@ function renderValuationHierarchy(x){
  document.getElementById("valSector").textContent=sector||"Not classified";
  document.getElementById("valIndustry").textContent=industry||"Not supplied";
  document.getElementById("valCompany").textContent=sym;
- document.getElementById("valSectorNote").textContent=sector?(profile.sector?"Upstox company profile":"Verified source field present"):"No sector classification returned";
+ document.getElementById("valSectorNote").textContent=sector?(profile.sector?"Provider company profile":"Verified source field present"):"No sector classification returned";
  document.getElementById("valIndustryNote").textContent=industry?"Verified source field present":"Provider does not currently supply an industry field";
  document.getElementById("valPeers").textContent=industry?"Industry peer data not connected":(sector?"Sector benchmark available where ratio is returned":"Unavailable");
  var rows=[["P/E ratio","P/E"],["EV / EBITDA","EV/EBITDA"],["P/B ratio","P/B"],["ROA","ROA"],["ROE","ROE"],["ROCE","ROCE"],["PEG ratio","PEG"],["Price / Sales","P/S"],["Free cash flow","FREE CASH FLOW"]];
  document.getElementById("valuationRows").innerHTML=rows.map(function(pair){
   var r=ratioMap[pair[1]],company=r&&r.company_value!=null?r.company_value:"—",sectorValue=r&&r.sector_value!=null?r.sector_value:"—";
   var available=!!r;
-  return "<tr><td>"+esc(pair[0])+"</td><td>"+esc(company)+"</td><td>—</td><td>"+esc(sectorValue)+"</td><td>"+(available?"Upstox API · provider supplied":"Not returned by connected provider")+"</td></tr>";
+  return "<tr><td>"+esc(pair[0])+"</td><td>"+esc(company)+"</td><td>—</td><td>"+esc(sectorValue)+"</td><td>"+(available?"Verified provider data":"No verified source connected")+"</td></tr>";
  }).join("");
  var coverage=Q.fundamentals&&Q.fundamentals.coverage?Q.fundamentals.coverage:{};
  var status=fund?fund.status:(Q.fundamentals?Q.fundamentals.status:"not_built");
