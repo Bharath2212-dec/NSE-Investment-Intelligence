@@ -169,11 +169,14 @@ jobs:
       - name: Build unified online terminal
         run: python src/build_terminal.py
 
+      - name: Split terminal data into on-demand payloads
+        run: python src/split_terminal_payload.py
+
       - name: Stage lean public website
         run: |
           set -euo pipefail
           mkdir -p public-site
-          for file in index.html terminal_data.json quant_dashboard_data.json quant_history.json; do
+          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json quant_dashboard_data.json quant_history.json; do
             test -s "output/$file"
             cp "output/$file" public-site/
           done
