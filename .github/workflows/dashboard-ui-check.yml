@@ -6,6 +6,9 @@ on:
       - "src/build_terminal.py"
       - "src/split_terminal_payload.py"
       - ".github/workflows/process_nse.yml"
+      - ".github/workflows/dashboard_deploy.yml"
+      - ".github/workflows/analysis_engine.yml"
+      - ".github/workflows/data_engine.yml"
       - "src/build_supply_chain.py"
       - "src/discover_supply_chain.py"
       - "src/quant_engine.py"
@@ -46,6 +49,22 @@ jobs:
           node-version: "22"
       - name: Install build dependencies
         run: pip install pandas numpy
+      - name: Validate workflow YAML structure
+        run: |
+          pip install pyyaml
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          files = [
+              Path(".github/workflows/process_nse.yml"),
+              Path(".github/workflows/data_engine.yml"),
+              Path(".github/workflows/analysis_engine.yml"),
+              Path(".github/workflows/dashboard_deploy.yml"),
+          ]
+          for path in files:
+              yaml.safe_load(path.read_text(encoding="utf-8"))
+              print("YAML OK:", path)
+          PY
       - name: Compile Python and embedded dashboard JavaScript
         run: |
           python -m compileall -q src
