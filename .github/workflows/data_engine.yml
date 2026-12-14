@@ -27,14 +27,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Restore supply-chain disclosure discovery cache
-        uses: actions/cache@v4
-        with:
-          path: data/supply_chain/cache
-          key: ${{ runner.os }}-supply-chain-discovery-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-supply-chain-discovery-
-
       - name: Install dependencies
         run: pip install -r requirements.txt
 
