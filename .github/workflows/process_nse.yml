@@ -134,6 +134,11 @@ jobs:
       - name: Build unified cash and derivatives market universe
         run: python src/build_universe.py --output-dir output
 
+      - name: Fetch verified company fundamentals (optional Upstox API)
+        env:
+          UPSTOX_ACCESS_TOKEN: ${{ secrets.UPSTOX_ACCESS_TOKEN }}
+        run: python src/fetch_fundamentals.py --output-dir output --max-companies 150
+
       - name: Build stock metrics and dashboard
         run: |
           python src/build_dashboard.py --input output/equities.csv --output-dir output

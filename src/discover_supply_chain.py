@@ -226,12 +226,16 @@ def run(output_dir):
         cached = cache.get(symbol, {})
         cached_at = cached.get("checked_at", "")
         fresh = False
+        docs = cached.get("documents", [])
+        # Empty search results must not be cached for 30 days. Retry them daily;
+        # only successful document discovery receives the longer 30-day cache.
         try:
-            fresh = datetime.fromisoformat(cached_at.replace("Z", "+00:00")) > now - timedelta(days=30)
+            checked = datetime.fromisoformat(cached_at.replace("Z", "+00:00"))
+            cache_days = 30 if docs else 1
+            fresh = checked > now - timedelta(days=cache_days)
         except Exception:
             pass
         if fresh:
-            docs = cached.get("documents", [])
             if "candidates" in cached and "evidence" in cached:
                 all_candidates.extend(cached.get("candidates", []))
                 all_evidence.extend(cached.get("evidence", []))
