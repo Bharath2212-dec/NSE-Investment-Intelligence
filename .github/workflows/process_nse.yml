@@ -81,8 +81,8 @@ jobs:
                   filename = f"BhavCopy_NSE_CM_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
                   urls = [f"https://nsearchives.nseindia.com/content/cm/{filename}"]
               else:
-                  filename = f"cm{day:%d}{day:%b}".upper() + f"{day:%Y}bhav.csv.zip"
-                  relative = f"content/historical/EQUITIES/{day:%Y}/{day:%b}".upper() + f"/{filename}"
+                  filename = f"cm{day:%d}{day:%b}".replace(day.strftime("%b"), day.strftime("%b").upper()) + f"{day:%Y}bhav.csv.zip"
+                  relative = f"content/historical/EQUITIES/{day:%Y}/{day:%b}".replace(day.strftime("%b"), day.strftime("%b").upper()) + f"/{filename}"
                   urls = [
                       f"https://archives.nseindia.com/{relative}",
                       f"https://nsearchives.nseindia.com/{relative}"
