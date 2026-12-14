@@ -123,8 +123,29 @@ jobs:
         run: python src/download_nse_security_master.py --output-dir output --lookback-days 12
 
       - name: Download and analyse NSE F&O end-of-day reports
+        id: fo_download
         continue-on-error: true
         run: python src/process_nse_fo.py --output-dir output --lookback-days 15
+
+      - name: Record unavailable F&O source status
+        if: steps.fo_download.outcome == 'failure'
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import pandas as pd
+          Path("output").mkdir(exist_ok=True)
+          pd.DataFrame([{
+              "source": "NSE official F&O UDiFF Bhavcopy",
+              "archive": "",
+              "trading_date": "",
+              "rows": 0,
+              "futures_rows": 0,
+              "options_rows": 0,
+              "status": "UNAVAILABLE",
+              "interpretation": "NSE archive did not return a valid file (latest observed failure: HTTP 403). F&O tables must remain empty; no values are estimated."
+          }]).to_csv("output/fo_data_status.csv", index=False)
+          print("Recorded F&O source outage; no derivatives values will be fabricated.")
+          PY
 
       - name: Cross-check NSE prices against TejHQ public archive
         continue-on-error: true
