@@ -1,0 +1,82 @@
+name: NSE Dashboard Deploy Engine
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+jobs:
+  dashboard-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download repository source
+        run: |
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA} \
+            --output /tmp/repository.tar.gz
+          tar -xzf /tmp/repository.tar.gz --strip-components=1 -C .
+          test -f src/build_terminal.py
+          test -f src/split_terminal_payload.py
+          echo "Dashboard engine source downloaded and verified."
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dashboard dependencies
+        run: pip install -r requirements.txt
+
+      - name: Retrieve analysis-engine output
+        uses: actions/download-artifact@v4
+        with:
+          name: nse-analysis-engine
+          path: output/
+
+      - name: Build unified online terminal
+        run: python src/build_terminal.py
+
+      - name: Split terminal data into on-demand payloads
+        run: python src/split_terminal_payload.py
+
+      - name: Stage lean public website
+        run: |
+          set -euo pipefail
+          mkdir -p public-site
+          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json; do
+            test -s "output/$file"
+            cp "output/$file" public-site/
+          done
+          echo "Public Pages payload by file:"
+          du -ah public-site | sort -h
+          echo "Total public Pages payload:"
+          du -sb public-site
+          echo "Historical research datasets remain in the separate workflow artifact."
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public-site
+
+      - name: Deploy online terminal
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Save complete research output
+        uses: actions/upload-artifact@v4
+        with:
+          name: NSE-Quantitative-Intelligence
+          path: output/
+          if-no-files-found: error
+          retention-days: 90
