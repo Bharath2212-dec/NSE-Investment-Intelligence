@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "src/build_terminal.py"
+      - "src/split_terminal_payload.py"
+      - ".github/workflows/process_nse.yml"
       - "src/build_supply_chain.py"
       - "src/discover_supply_chain.py"
       - "src/quant_engine.py"
