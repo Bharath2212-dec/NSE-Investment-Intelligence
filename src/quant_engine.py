@@ -295,13 +295,21 @@ def build(input_csv, output_dir):
         "market_proxy": "Equal-weight average daily return of available EQ symbols; not an official NSE index",
         "methodology": "Cross-sectional percentile composite: momentum 30%, trend 20%, risk 20%, liquidity 15%, stability 15%. No fundamental or news data included.",
         "stocks": clean,
-        "history_dates": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in history_dates],
-        "history_close": history_close,
         "history_years_target": 5,
+        "history_file": "quant_history.json",
         "forecast_method": "Historical forward-return analogs: median and 25th/75th percentile of available past forward 21/63/126-session returns; positive-return frequency is descriptive, not calibrated.",
         "history": {}
     }
-    (out / "quant_dashboard_data.json").write_text(json.dumps(payload, allow_nan=False), encoding="utf-8")
+    history_payload = {
+        "as_of": payload["as_of"],
+        "history_dates": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in history_dates],
+        "history_close": history_close,
+        "history_years_target": 5,
+    }
+    (out / "quant_history.json").write_text(
+        json.dumps(history_payload, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    (out / "quant_dashboard_data.json").write_text(
+        json.dumps(payload, separators=(",", ":"), allow_nan=False), encoding="utf-8")
 
     html = r'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NSE Quantitative Intelligence Terminal</title><script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
