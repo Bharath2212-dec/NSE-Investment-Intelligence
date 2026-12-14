@@ -1,0 +1,68 @@
+name: NSE Analysis Engine
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  analysis-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Download repository source
+        run: |
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA} \
+            --output /tmp/repository.tar.gz
+          tar -xzf /tmp/repository.tar.gz --strip-components=1 -C .
+          test -f src/quant_engine.py
+          test -f src/build_supply_chain.py
+          echo "Analysis engine source downloaded and verified."
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Retrieve validated data-engine output
+        uses: actions/download-artifact@v4
+        with:
+          name: nse-data-engine
+          path: output/
+
+      - name: Build cash and derivatives market universe
+        run: python src/build_universe.py --output-dir output
+
+      - name: Calculate quantitative metrics and history
+        run: |
+          python src/build_dashboard.py --input output/equities.csv --output-dir output
+          python src/quant_engine.py --input output/equities.csv --output-dir output
+
+      - name: Discover company reports and extract supply-chain evidence
+        run: python src/discover_supply_chain.py --output-dir output
+
+      - name: Build company supply-chain intelligence
+        run: python src/build_supply_chain.py --output-dir output
+
+      - name: Validate analysis-engine outputs
+        run: |
+          set -euo pipefail
+          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html; do
+            test -s "output/$file"
+          done
+          echo "Analysis output sizes:"
+          du -ah output | sort -h | tail -25
+
+      - name: Publish analysis-engine artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nse-analysis-engine
+          path: output/
+          if-no-files-found: error
+          retention-days: 2
