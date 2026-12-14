@@ -1,4 +1,4 @@
-name: NSE Data Processing
+name: NSE Investment Intelligence Orchestrator
 
 on:
   workflow_dispatch:
@@ -10,10 +10,11 @@ on:
       - "data/incoming/*.zip"
       - "src/**"
       - "requirements.txt"
-      - ".github/workflows/process_nse.yml"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
+  actions: write
   pages: write
   id-token: write
 
@@ -22,184 +23,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  process-nse:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+  data-engine:
+    name: 1 / Data Engine
+    uses: ./.github/workflows/data_engine.yml
+    permissions:
+      contents: read
+      actions: write
 
-    steps:
-      - name: Download repository source
-        run: |
-          mkdir -p source
-          curl --fail --location --retry 3 --retry-delay 2 \
-            https://api.github.com/repos/Bharath2212-dec/NSE-Investment-Intelligence/tarball/main \
-            --output /tmp/repository.tar.gz
-          tar -xzf /tmp/repository.tar.gz --strip-components=1 -C .
-          test -f src/process_nse_zip.py
-          test -f src/process_nse_fo.py
-          echo "Repository source downloaded and verified."
+  analysis-engine:
+    name: 2 / Analysis Engine
+    needs: data-engine
+    uses: ./.github/workflows/analysis_engine.yml
+    permissions:
+      contents: read
+      actions: write
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Restore supply-chain disclosure discovery cache
-        uses: actions/cache@v4
-        with:
-          path: data/supply_chain/cache
-          key: ${{ runner.os }}-supply-chain-discovery-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-supply-chain-discovery-
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Download historical NSE UDiFF Bhavcopies
-        run: |
-          mkdir -p data/incoming
-          python - <<'PY'
-          from concurrent.futures import ThreadPoolExecutor, as_completed
-          from datetime import datetime, timedelta
-          from zoneinfo import ZoneInfo
-          from pathlib import Path
-          import io
-          import requests
-          import zipfile
-
-          folder = Path("data/incoming")
-          today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-          headers = {
-              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
-              "Accept": "*/*",
-              "Referer": "https://www.nseindia.com/"
-          }
-
-          def fetch_day(offset):
-              day = today - timedelta(days=offset)
-              filename = f"BhavCopy_NSE_CM_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
-              path = folder / filename
-              if path.exists() and zipfile.is_zipfile(path):
-                  return filename, "already cached"
-              url = f"https://nsearchives.nseindia.com/content/cm/{filename}"
-              try:
-                  response = requests.get(url, headers=headers, timeout=25)
-                  if response.status_code == 200 and zipfile.is_zipfile(io.BytesIO(response.content)):
-                      path.write_bytes(response.content)
-                      return filename, "downloaded"
-                  return filename, f"not available (HTTP {response.status_code})"
-              except requests.RequestException as error:
-                  return filename, f"request error: {error}"
-
-          results = []
-          with ThreadPoolExecutor(max_workers=12) as pool:
-              futures = [pool.submit(fetch_day, offset) for offset in range(1900)]
-              for future in as_completed(futures):
-                  results.append(future.result())
-
-          successful = [name for name, status in results
-                        if status in ("downloaded", "already cached")]
-          print(f"Valid NSE archives available: {len(successful)}")
-          for name, status in sorted(results):
-              if status in ("downloaded", "already cached"):
-                  print(f"{status}: {name}")
-
-          if not successful:
-              raise SystemExit("No valid NSE historical Bhavcopy archives were found.")
-          PY
-
-      - name: Process up to 1,250 trading sessions (approximately five years)
-        run: |
-          mkdir -p output
-          shopt -s nullglob
-          FILES=(data/incoming/BhavCopy_NSE_CM_0_0_0_*_F_0000.csv.zip)
-          if [ "${#FILES[@]}" -eq 0 ]; then
-            echo "No NSE archive ZIP files found."
-            exit 1
-          fi
-          python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 1250
-
-      - name: Download official NSE listed-security master
-        continue-on-error: true
-        run: python src/download_nse_security_master.py --output-dir output --lookback-days 12
-
-      - name: Download and analyse NSE F&O end-of-day reports
-        id: fo_download
-        continue-on-error: true
-        run: python src/process_nse_fo.py --output-dir output --lookback-days 15
-
-      - name: Record unavailable F&O source status
-        if: steps.fo_download.outcome == 'failure'
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import pandas as pd
-          Path("output").mkdir(exist_ok=True)
-          pd.DataFrame([{
-              "source": "NSE official F&O UDiFF Bhavcopy",
-              "archive": "",
-              "trading_date": "",
-              "rows": 0,
-              "futures_rows": 0,
-              "options_rows": 0,
-              "status": "UNAVAILABLE",
-              "interpretation": "NSE archive did not return a valid file (latest observed failure: HTTP 403). F&O tables must remain empty; no values are estimated."
-          }]).to_csv("output/fo_data_status.csv", index=False)
-          print("Recorded F&O source outage; no derivatives values will be fabricated.")
-          PY
-
-      - name: Cross-check NSE prices against TejHQ public archive
-        continue-on-error: true
-        run: |
-          python src/verify_tej.py --input output/equities.csv --output output/tej_validation.json
-
-      - name: Build unified cash and derivatives market universe
-        run: python src/build_universe.py --output-dir output
-
-      - name: Build stock metrics and dashboard
-        run: |
-          python src/build_dashboard.py --input output/equities.csv --output-dir output
-          python src/quant_engine.py --input output/equities.csv --output-dir output
-
-      - name: Discover company reports and extract supply-chain evidence
-        run: python src/discover_supply_chain.py --output-dir output
-
-      - name: Build company supply-chain intelligence
-        run: python src/build_supply_chain.py --output-dir output
-
-      - name: Build unified online terminal
-        run: python src/build_terminal.py
-
-      - name: Split terminal data into on-demand payloads
-        run: python src/split_terminal_payload.py
-
-      - name: Stage lean public website
-        run: |
-          set -euo pipefail
-          mkdir -p public-site
-          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json; do
-            test -s "output/$file"
-            cp "output/$file" public-site/
-          done
-          echo "Public Pages payload:"
-          du -ah public-site | sort -h
-          echo "Full research datasets remain in the separate workflow artifact."
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: public-site
-
-      - name: Deploy online terminal
-        id: deployment
-        uses: actions/deploy-pages@v4
-
-      - name: Save historical data and quantitative dashboard
-        uses: actions/upload-artifact@v4
-        with:
-          name: NSE-Quantitative-Intelligence
-          path: output/
-          if-no-files-found: error
-          retention-days: 90
+  dashboard-deploy:
+    name: 3 / Dashboard Deploy Engine
+    needs: analysis-engine
+    uses: ./.github/workflows/dashboard_deploy.yml
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
