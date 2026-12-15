@@ -22,8 +22,10 @@ HEADERS = {
     "Accept": "text/html,application/pdf,*/*",
 }
 MAX_COMPANIES = 250
-MAX_PDFS_PER_COMPANY = 2
-MAX_PDF_BYTES = 30 * 1024 * 1024
+# Bound network discovery per scheduled run; cached companies remain effectively free.
+MAX_REFRESH_PER_RUN = 20
+MAX_PDFS_PER_COMPANY = 1
+MAX_PDF_BYTES = 20 * 1024 * 1024
 RELATION_WORDS = {
     "supplier": ("supplier", "suppliers", "vendor", "vendors", "raw material supplier"),
     "customer": ("customer", "customers", "buyer", "buyers", "client", "clients"),
@@ -75,7 +77,7 @@ def unwrap_url(href):
 def search_documents(session, symbol, company_name):
     query = f'"{company_name}" {symbol} annual report BRSR sustainability report filetype:pdf'
     url = "https://html.duckduckgo.com/html/"
-    response = session.get(url, params={"q": query}, timeout=25)
+    response = session.get(url, params={"q": query}, timeout=10)
     response.raise_for_status()
     soup = BeautifulSoup(response.text, "html.parser")
     found = []
@@ -130,7 +132,7 @@ def extract_pdf(symbol, company_name, doc, session):
     records = []
     evidence = []
     try:
-        response = session.get(doc["url"], timeout=35, stream=True)
+        response = session.get(doc["url"], timeout=20, stream=True)
         response.raise_for_status()
         content_type = response.headers.get("content-type", "").lower()
         raw = response.raw.read(MAX_PDF_BYTES + 1, decode_content=True)
@@ -249,13 +251,17 @@ def run(output_dir):
                     print(f"Discovery progress: {index}/{len(companies)} companies")
                 continue
         else:
+            # Spread uncached / expired lookups over successive daily runs instead of
+            # letting slow search providers hold the entire dashboard deployment.
+            if refreshed >= MAX_REFRESH_PER_RUN:
+                continue
             try:
                 docs = search_documents(session, symbol, name)
             except Exception as exc:
                 print(f"[{index}/{len(companies)}] {symbol}: search unavailable: {clean(exc)[:100]}")
                 docs = []
             refreshed += 1
-            time.sleep(0.35)
+            time.sleep(0.05)
         company_candidates, company_evidence = [], []
         for doc in docs[:MAX_PDFS_PER_COMPANY]:
             source = {
@@ -287,7 +293,7 @@ def run(output_dir):
     write_csv(BASE / "disclosure_evidence.csv", all_evidence, evidence_columns)
     write_csv(BASE / "discovered_sources.csv", all_sources, source_columns)
     summary = {
-        "companies_scanned": len(companies), "companies_refreshed": refreshed,
+        "companies_scanned": len(companies), "companies_refreshed": refreshed, "refresh_limit_per_run": MAX_REFRESH_PER_RUN,
         "documents_discovered": len(all_sources), "candidate_relationships": len(all_candidates),
         "evidence_pages": len(all_evidence), "discovery_cache_symbols": len(cache),
         "generated_at_utc": now.isoformat(),
