@@ -1,49 +1,71 @@
-
 # NSE Investment Intelligence
 
-Cloud-based NSE Investment Analysis and Automation System.
+A public, read-only NSE market research terminal built with Python, Pandas, GitHub Actions and GitHub Pages.
 
-## Data Source
-Official NSE daily market reports.
+**Live website:** https://bharath2212-dec.github.io/NSE-Investment-Intelligence/
 
-Initial dataset: PR101226.zip
+## What the platform does
 
-## Features
-- NSE equity tracking
-- ETF tracking
-- Daily price history
-- 20, 50 and 200-day moving averages
-- RSI and MACD
-- Sharpe ratio
-- Annualised volatility
-- Maximum drawdown
-- Buy / Hold / Sell research signals
-- Automated cloud updates
-- Excel dashboard
+- **Market overview:** market breadth, trend regime proxy, participation above moving averages, signal mix and liquidity-weighted market map.
+- **Company research:** search NSE symbols and inspect price, risk, trend, momentum and available disclosure evidence.
+- **Investment rankings:** transparent cross-sectional quantitative scores and rule-based BUY / HOLD / SELL screening labels.
+- **Market universe:** separate cash-market instruments and categories such as equities, ETFs, REITs and InvITs where the NSE security master identifies them.
+- **Technical analysis:** daily price history, moving averages, RSI, MACD, ADX, ATR, Bollinger measures, volatility and drawdown.
+- **F&O intelligence:** end-of-day futures positioning and options open-interest views when valid official NSE F&O files are available.
+- **Portfolio lab and alerts:** browser-side portfolio calculations and rule-based watch alerts; these do not place orders.
+- **Supply-chain intelligence:** issuer-report discovery, disclosure evidence and separately reviewed named relationships. Unreviewed candidates are not presented as confirmed counterparties.
+- **Progressive loading:** large research datasets are split into on-demand JSON modules to keep the public Pages payload small.
 
-## Technology
-- Python
-- Pandas
-- GitHub Actions
-- Excel
+## Data pipeline
 
-## Data Frequency
-Daily end-of-day data. Not a real-time trading system.
+The GitHub Actions orchestrator runs three engines:
 
-## Disclaimer
-Signals are for research purposes only and do not guarantee investment returns.
+1. **Data Engine** downloads official NSE cash-market Bhavcopies, normalizes legacy and UDiFF formats, builds the security datasets and attempts an independent public-data cross-check.
+2. **Analysis Engine** builds the market universe, quantitative indicators, historical series and supply-chain disclosure outputs.
+3. **Dashboard Deploy Engine** builds the terminal, splits data into lazy-loaded modules, validates the public payload and deploys GitHub Pages.
 
+The historical data processor accepts genuine NSE legacy and UDiFF archives and rejects a dataset that does not span at least five calendar years. Coverage must still be confirmed from the latest successful production run's first/last trading dates and session count before describing a particular symbol as having a complete five-year record.
 
-## Independent public-data validation
-- TejHQ's public `tejhq/indian-markets` Hugging Face dataset is used as a secondary end-of-day price cross-check.
-- The workflow compares the latest common trading date and matching NSE EQ symbols against the project's official NSE Bhavcopy data.
-- Validation is supplementary: it does not replace NSE as the primary source, and missing/stale public snapshots are reported rather than silently treated as confirmed.
-- TejHQ documents its public price, adjusted-price, corporate-action, delivery and metrics datasets. Its F&O tree is private, so this project will source F&O reports separately from NSE.
+## Quantitative methodology
 
+The initial cross-sectional score combines:
+- Momentum: 30%
+- Trend: 20%
+- Risk: 20%
+- Liquidity: 15%
+- Stability: 15%
 
-## Data integrity and coverage
-- Daily EOD equity prices are sourced from NSE UDiFF Bhavcopies and retained for up to 1,250 trading sessions where available.
-- NSE F&O archives may return HTTP 403 in the hosted workflow. The dashboard reports F&O as unavailable rather than estimating derivatives data.
-- Supply-chain discovery scans issuer disclosures but only publishes named relationships when source evidence is captured. Empty discovery results are retried daily.
-- Company financial statements and ratios are not currently part of the verified public dataset. Use official NSE/BSE financial-results filings; ratios should be calculated only from parsed, source-linked statements.
-- Third-party broker API data is not republished on this public site without explicit redistribution permission.
+The EOD screening labels use explicit confirmation rules. BUY requires at least 6 of 7 positive checks, a score of at least 75 and at least 180 sessions. SELL requires a score below 35 and at least 4 of 6 bearish checks. Other cases are HOLD.
+
+These thresholds are research hypotheses, not validated predictive models. The score currently uses price/volume-derived data and does not include verified company fundamentals, news sentiment or a complete point-in-time backtest. Historical forward-return analogs are descriptive statistics, not calibrated probabilities or price targets.
+
+## Data availability and limitations
+
+| Area | Current interpretation |
+|---|---|
+| NSE cash equities | Official end-of-day data; no intraday/tick feed |
+| Five-year history | Pipeline now supports legacy + UDiFF archives and enforces a five-year date-span gate; confirm actual latest coverage before presenting it as complete |
+| ETFs / REITs / InvITs | Classification depends on the official security master and instrument descriptions |
+| F&O | Official EOD source only; if NSE archives are unavailable, the dashboard reports unavailable rather than inventing values |
+| Fundamentals / PE / valuation | Not yet a verified, populated fundamentals dataset; do not present blank or unavailable ratios as calculated |
+| Supply chain | Coverage is incomplete; discovered candidates need review; only separately reviewed rows count as named relationships |
+| Intraday / live streaming | Not implemented; no every-second market feed |
+| Trading / broker execution | Disabled; this is a read-only research project |
+
+## Data sources
+
+- **Primary:** official NSE cash-market Bhavcopy archives and NSE security master.
+- **Derivatives:** official NSE F&O Bhavcopy archives, subject to availability.
+- **Cross-check:** TejHQ public Indian-markets archive as a secondary validation source, not a replacement for NSE.
+
+Third-party broker data is not republished without explicit redistribution permission. The project does not store broker credentials in the public repository.
+
+## Running and deployment
+
+The public site is deployed through GitHub Actions and GitHub Pages. A successful workflow proves that the pipeline built and published its artifacts; it does not by itself prove every browser interaction, data field or external CDN is working. Before a live demonstration, open the public URL in a browser and test company search, technical history, market-universe filters, F&O availability, supply-chain evidence links and mobile layout.
+
+## Risk and use disclaimer
+
+This project is educational market research software, not investment advice. Quantitative labels are not personalised recommendations, guaranteed forecasts or trade instructions. All displayed market prices are end-of-day and may be stale outside the latest published NSE session. Verify information against official exchange filings and consult a qualified professional before making financial decisions.
+
+No live orders are placed by this project.
