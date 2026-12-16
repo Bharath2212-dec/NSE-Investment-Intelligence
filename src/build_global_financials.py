@@ -172,8 +172,8 @@ def build(output_dir="output", years=3):
                         "period_end": fact.get("end", ""),
                         "filed_date": fact.get("filed", ""),
                         "form": fact.get("form", ""),
-                        "taxonomy": used_url.split("/")[-3] if used_url else "",
-                        "concept": used_url.split("/")[-2].split(".")[0] if used_url else "",
+                        "taxonomy": used_url.split("/")[-4] if used_url else "",
+                        "concept": used_url.split("/")[-3] if used_url else "",
                         "accession": accession,
                         "filing_url": filing_url,
                         "source_api_url": used_url or "",
@@ -188,7 +188,7 @@ def build(output_dir="output", years=3):
             frame = frame.drop_duplicates(["cik", "metric", "frame_year"], keep="last")
             frame = frame.sort_values(["company_name", "metric", "frame_year"])
             frame.to_csv(out / "global_financials.csv", index=False)
-            payload_rows = frame.where(pd.notna(frame), None).to_dict("records")
+            payload_rows = frame.astype(object).where(pd.notna(frame), None).to_dict("records")
             (out / "global_financials.json").write_text(
                 json.dumps(payload_rows, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
                 encoding="utf-8"
