@@ -35,6 +35,10 @@ def main():
         "terminal_research.json": {
             "fundamentals": data.get("fundamentals", {"status": "not_built", "companies": {}}),
             "supply_chain": data.get("supply_chain", {"coverage": {}, "data_note": "Not supplied"})
+        },
+        "terminal_global.json": {
+            "global_companies": data.get("global_companies", []),
+            "global_status": data.get("global_status", [])
         }
     }
     for filename, payload in modules.items():
@@ -49,7 +53,7 @@ var terminalModulePromises={},terminalModuleLoaded={},R={};
 function ensureTerminalModule(name){
  if(terminalModuleLoaded[name])return Promise.resolve(true);
  if(terminalModulePromises[name])return terminalModulePromises[name];
- var files={universe:"terminal_universe.json",derivatives:"terminal_derivatives.json",research:"terminal_research.json"};
+ var files={universe:"terminal_universe.json",derivatives:"terminal_derivatives.json",research:"terminal_research.json",global:"terminal_global.json"};
  var file=files[name];
  if(!file)return Promise.resolve(false);
  terminalModulePromises[name]=fetch(file,{cache:"no-cache"}).then(function(r){
@@ -79,6 +83,7 @@ function ensureTerminalModule(name){
    if(fs)fs.oninput=foTable;if(ft)ft.onchange=foTable;if(os)os.oninput=oiTable;
    var expiries=Array.from(new Set((F.oi||[]).map(function(x){return String(x.expiry)}))).sort();
    if(oe){oe.innerHTML="<option value=''>All expiries</option>"+expiries.map(function(x){return "<option>"+esc(x)+"</option>"}).join("");oe.onchange=oiTable;}
+  }else if(name==="global"){G=d;renderGlobalDirectory();
   }else if(name==="research"){R=d;if(selectedCompany&&document.getElementById("company")&&document.getElementById("company").classList.contains("active"))drawCompany(selectedCompany);}
   terminalModuleLoaded[name]=true;
   return true;
@@ -86,9 +91,13 @@ function ensureTerminalModule(name){
  return terminalModulePromises[name];
 }
 '''
-    html = replace_once(html, 'function openTab(id){document.querySelectorAll(".tab")', loader + '\nfunction openTab(id){document.querySelectorAll(".tab")', "tab loader insertion")
+    html = replace_once(html, 'var G={global_companies:[],global_status:[]};
+function renderGlobalDirectory(){var rows=G.global_companies||[],input=document.getElementById("globalDirectorySearch"),q=(input.value||"").toLowerCase(),filtered=rows.filter(function(x){return (String(x.company_name||"")+" "+String(x.ticker||"")+" "+String(x.exchange||"")).toLowerCase().includes(q)}).slice(0,500);document.getElementById("globalCount").textContent=rows.length.toLocaleString();document.getElementById("globalRows").innerHTML=filtered.map(function(x){return "<tr><td>"+esc(x.company_name)+"</td><td>"+esc(x.ticker)+"</td><td>"+esc(x.exchange)+"</td><td>"+esc(x.cik)+"</td><td>SEC</td></tr>"}).join("");document.getElementById("globalDirectoryNote").textContent="Showing "+filtered.length.toLocaleString()+" of "+rows.length.toLocaleString()+" SEC issuer records. This directory is not yet a complete worldwide exchange listing.";input.oninput=renderGlobalDirectory;}
+async function searchGLEIF(){var q=document.getElementById("gleifQuery").value.trim(),status=document.getElementById("gleifStatus"),body=document.getElementById("gleifRows");if(q.length<2){status.textContent="Enter at least two characters.";return}status.textContent="Searching worldwide LEI records…";body.innerHTML="";try{var url="https://api.gleif.org/api/v1/lei-records?filter[entity.legalName]="+encodeURIComponent(q)+"&page[size]=20",response=await fetch(url,{headers:{Accept:"application/vnd.api+json"}});if(!response.ok)throw new Error("GLEIF API HTTP "+response.status);var data=await response.json(),items=data.data||[];body.innerHTML=items.map(function(x){var a=x.attributes||{},e=a.entity||{},r=a.registration||{},addr=e.legalAddress||{};return "<tr><td>"+esc(e.legalName&&e.legalName.name||"—")+"</td><td>"+esc(x.id||"—")+"</td><td>"+esc(addr.country||"—")+"</td><td>"+esc(r.status||"—")+"</td><td>"+esc(e.entityCategory||"—")+"</td></tr>"}).join("");status.textContent=items.length+" legal entities returned by GLEIF. LEI entity data is not stock price data.";}catch(e){status.textContent="GLEIF lookup unavailable in this browser session: "+e.message+". SEC issuer directory remains available.";}}
+document.getElementById("gleifSearchBtn").onclick=searchGLEIF;document.getElementById("gleifQuery").addEventListener("keydown",function(e){if(e.key==="Enter")searchGLEIF();});
+function openTab(id){document.querySelectorAll(".tab")', loader + '\nfunction openTab(id){document.querySelectorAll(".tab")', "tab loader insertion")
     old_open = 'function openTab(id){document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});var target=document.getElementById(id);if(target)target.classList.add("active");document.querySelectorAll(".side-link[data-tab]").forEach(function(b){b.classList.toggle("active",b.dataset.tab===id)});if(id==="technical")drawTech();if(id==="company"&&selectedCompany)drawCompany(selectedCompany)}'
-    new_open = 'function openTab(id){document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});var target=document.getElementById(id);if(target)target.classList.add("active");document.querySelectorAll(".side-link[data-tab]").forEach(function(b){b.classList.toggle("active",b.dataset.tab===id)});if(id==="universe"||id==="company"||id==="ai-desk")ensureTerminalModule("universe");if(id==="fo")ensureTerminalModule("derivatives");if(id==="company"){Promise.all([ensureTerminalModule("universe"),ensureTerminalModule("research")]).then(function(results){if(results.every(Boolean)&&selectedCompany)drawCompany(selectedCompany);});}if(id==="technical")drawTech();}'
+    new_open = 'function openTab(id){document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});var target=document.getElementById(id);if(target)target.classList.add("active");document.querySelectorAll(".side-link[data-tab]").forEach(function(b){b.classList.toggle("active",b.dataset.tab===id)});if(id==="universe"||id==="company"||id==="ai-desk")ensureTerminalModule("universe");if(id==="global")ensureTerminalModule("global");if(id==="fo")ensureTerminalModule("derivatives");if(id==="company"){Promise.all([ensureTerminalModule("universe"),ensureTerminalModule("research")]).then(function(results){if(results.every(Boolean)&&selectedCompany)drawCompany(selectedCompany);});}if(id==="technical")drawTech();}'
     html = replace_once(html, old_open, new_open, "openTab replacement")
 
     old_search = 'document.getElementById("globalSearch").addEventListener("input",function(){updateSearchSuggestions(this.value)});'
