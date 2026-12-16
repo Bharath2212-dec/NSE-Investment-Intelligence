@@ -67,7 +67,8 @@ jobs:
       - name: Validate analysis-engine outputs
         run: |
           set -euo pipefail
-          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html; do
+          python -m py_compile src/build_global_financials.py
+          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html global_financials.csv global_financials.json global_financials_status.json; do
             test -s "output/$file"
           done
           echo "Analysis output sizes:"
