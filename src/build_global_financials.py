@@ -115,11 +115,23 @@ def build(output_dir="output", years=3):
     records, source_errors, successful_frames = [], [], 0
 
     if not issuers:
+        # Always publish schema-correct empty datasets when an upstream directory
+        # is unavailable. This is a valid degraded state, not a pipeline crash.
+        columns = [
+            "cik", "company_name", "ticker", "exchange", "metric", "value", "unit",
+            "frame_year", "fiscal_year", "fiscal_period", "period_start", "period_end",
+            "filed_date", "form", "taxonomy", "concept", "accession", "filing_url",
+            "source_api_url", "source"
+        ]
+        pd.DataFrame(columns=columns).to_csv(out / "global_financials.csv", index=False)
+        (out / "global_financials.json").write_text("[]", encoding="utf-8")
         status = {
             "status": "unavailable", "source": "US SEC XBRL Frames API",
-            "generated_utc": checked, "records": 0, "issuers_in_scope": 0,
-            "years_requested": target_years,
-            "coverage_note": "SEC issuer directory unavailable; no financial facts were generated.",
+            "generated_utc": checked, "records": 0, "companies_with_facts": 0,
+            "issuers_in_scope": 0, "years_requested": target_years,
+            "metrics": list(METRICS), "successful_frame_requests": 0,
+            "source_errors": [],
+            "coverage_note": "SEC issuer directory unavailable; no financial facts were generated. Empty datasets are intentional and must not be interpreted as zero financial values.",
         }
     else:
         for metric, spec in METRICS.items():
