@@ -38,7 +38,9 @@ def main():
         },
         "terminal_global.json": {
             "global_companies": data.get("global_companies", []),
-            "global_status": data.get("global_status", [])
+            "global_status": data.get("global_status", []),
+            "global_financials": data.get("global_financials", []),
+            "global_financials_status": data.get("global_financials_status", {"status": "not_built", "records": 0})
         }
     }
     for filename, payload in modules.items():
@@ -83,7 +85,7 @@ function ensureTerminalModule(name){
    if(fs)fs.oninput=foTable;if(ft)ft.onchange=foTable;if(os)os.oninput=oiTable;
    var expiries=Array.from(new Set((F.oi||[]).map(function(x){return String(x.expiry)}))).sort();
    if(oe){oe.innerHTML="<option value=''>All expiries</option>"+expiries.map(function(x){return "<option>"+esc(x)+"</option>"}).join("");oe.onchange=oiTable;}
-  }else if(name==="global"){G=d;renderGlobalDirectory();
+  }else if(name==="global"){G=d;renderGlobalDirectory();renderGlobalFinancials();
   }else if(name==="research"){R=d;if(selectedCompany&&document.getElementById("company")&&document.getElementById("company").classList.contains("active"))drawCompany(selectedCompany);}
   terminalModuleLoaded[name]=true;
   return true;
@@ -92,6 +94,25 @@ function ensureTerminalModule(name){
 }
  var G={global_companies:[],global_status:{}};
  function renderGlobalDirectory(){var rows=G.global_companies||[],input=document.getElementById("globalDirectorySearch");if(!input)return;var q=(input.value||"").toLowerCase(),filtered=rows.filter(function(x){return (String(x.company_name||"")+" "+String(x.ticker||"")+" "+String(x.exchange||"")).toLowerCase().includes(q)}).slice(0,500);document.getElementById("globalCount").textContent=rows.length.toLocaleString();document.getElementById("globalRows").innerHTML=filtered.map(function(x){var cik=String(x.cik||"").replace(/\D/g,"").padStart(10,"0");return "<tr><td>"+esc(x.company_name)+"</td><td>"+esc(x.ticker)+"</td><td>"+esc(x.exchange)+"</td><td>"+esc(x.cik)+"</td><td><a target=\"_blank\" rel=\"noopener\" href=\"https://www.sec.gov/edgar/browse/?CIK="+cik+"\">SEC profile ↗</a></td></tr>"}).join("");document.getElementById("globalDirectoryNote").textContent="Showing "+filtered.length.toLocaleString()+" of "+rows.length.toLocaleString()+" SEC issuer records. This directory is not yet a complete worldwide exchange listing.";input.oninput=renderGlobalDirectory;}
+ function renderGlobalFinancials(){
+  var rows=G.global_financials||[],status=G.global_financials_status||{},search=document.getElementById("globalFinancialsSearch"),year=document.getElementById("globalFinancialYear"),body=document.getElementById("globalFinancialsRows");
+  if(!body||!search||!year)return;
+  document.getElementById("globalFinancialCount").textContent=Number(status.records||rows.length).toLocaleString();
+  var years=Array.from(new Set(rows.map(function(x){return String(x.frame_year||"")}))).filter(Boolean).sort().reverse();
+  year.innerHTML="<option value=''>All years</option>"+years.map(function(y){return "<option value='"+esc(y)+"'>"+esc(y)+"</option>"}).join("");
+  document.getElementById("globalFinancialsStatus").textContent="Source status: "+String(status.status||"unknown").toUpperCase()+" · "+Number(status.companies_with_facts||0).toLocaleString()+" companies with reported facts · Generated "+String(status.generated_utc||"date unavailable")+". "+String(status.coverage_note||"");
+  function draw(){
+   var q=String(search.value||"").toLowerCase(),y=year.value;
+   var filtered=rows.filter(function(x){return (!y||String(x.frame_year)===y)&&(!q||(String(x.company_name||"")+" "+String(x.ticker||"")+" "+String(x.cik||"")+" "+String(x.metric||"")).toLowerCase().includes(q))});
+   body.innerHTML=filtered.slice(0,3000).map(function(x){
+    var v=Number(x.value),display=Number.isFinite(v)?v.toLocaleString("en-US",{maximumFractionDigits:0}):"—";
+    var link=x.filing_url?'<a href="'+esc(x.filing_url)+'" target="_blank" rel="noopener">Open filing ↗</a>':"—";
+    return "<tr><td>"+esc(x.company_name)+"</td><td>"+esc(x.ticker)+"</td><td>"+esc(String(x.metric||"").replace(/_/g," "))+"</td><td>"+esc(x.frame_year)+"</td><td>"+display+"</td><td>"+esc(x.filed_date)+"</td><td>"+esc(x.form)+"</td><td>"+link+"</td></tr>";
+   }).join("");
+   document.getElementById("globalFinancialsNote").textContent="Showing "+Math.min(filtered.length,3000).toLocaleString()+" of "+filtered.length.toLocaleString()+" matching reported facts. Values are USD as disclosed in the selected SEC XBRL frame; they are not restated or normalised for accounting-policy differences.";
+  }
+  search.oninput=draw;year.onchange=draw;draw();
+ }
  async function searchOpenFIGI(){var ticker=document.getElementById("figiTicker").value.trim(),exchange=document.getElementById("figiExchange").value.trim(),status=document.getElementById("figiStatus"),body=document.getElementById("figiRows");if(!ticker){status.textContent="Enter a ticker or identifier.";return}status.textContent="Mapping instrument…";body.innerHTML="";try{var item={idType:"TICKER",idValue:ticker};if(exchange)item.exchCode=exchange;var response=await fetch("https://api.openfigi.com/v3/mapping",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify([item])});if(!response.ok)throw new Error("OpenFIGI HTTP "+response.status);var data=await response.json(),items=(data[0]&&data[0].data)||[];body.innerHTML=items.map(function(x){return "<tr><td>"+esc(x.figi||"—")+"</td><td>"+esc(x.name||"—")+"</td><td>"+esc(x.securityType||x.securityType2||"—")+"</td><td>"+esc(x.marketSector||"—")+"</td><td>"+esc(x.exchCode||"—")+"</td></tr>"}).join("");status.textContent=items.length+" instrument mapping(s) returned. Multiple share classes/listings may exist; verify exchange and security type before analysis.";}catch(e){status.textContent="OpenFIGI lookup unavailable: "+e.message+". Try again later or use the official OpenFIGI mapping site.";}}
  document.getElementById("figiSearchBtn").onclick=searchOpenFIGI;document.getElementById("figiTicker").addEventListener("keydown",function(e){if(e.key==="Enter")searchOpenFIGI()});
  async function searchGLEIF(){var q=document.getElementById("gleifQuery").value.trim(),status=document.getElementById("gleifStatus"),body=document.getElementById("gleifRows");if(q.length<2){status.textContent="Enter at least two characters.";return}status.textContent="Searching worldwide LEI records…";body.innerHTML="";try{var params=new URLSearchParams();params.set("filter[entity.legalName]",q);params.set("page[size]","20");var response=await fetch("https://api.gleif.org/api/v1/lei-records?"+params.toString(),{headers:{Accept:"application/vnd.api+json"}});if(!response.ok)throw new Error("GLEIF API HTTP "+response.status);var data=await response.json(),items=data.data||[];body.innerHTML=items.map(function(x){var a=x.attributes||{},e=a.entity||{},r=a.registration||{},addr=e.legalAddress||{};return "<tr><td>"+esc(e.legalName&&e.legalName.name||"—")+"</td><td>"+esc(x.id||"—")+"</td><td>"+esc(addr.country||"—")+"</td><td>"+esc(r.status||"—")+"</td><td>"+esc(e.entityCategory||"—")+"</td></tr>"}).join("");status.textContent=items.length+" legal entities returned by GLEIF. LEI entity data is not stock price data.";}catch(e){status.textContent="GLEIF lookup unavailable in this browser session: "+e.message+". SEC issuer directory remains available.";}}
