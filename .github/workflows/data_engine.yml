@@ -30,6 +30,16 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # Keep the five-year archive between successful runs. The downloader
+      # already skips valid local ZIPs, so only newly missing sessions hit NSE.
+      - name: Restore five-year NSE archive cache
+        uses: actions/cache@v4
+        with:
+          path: data/incoming
+          key: nse-bhavcopy-five-year-v1-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            nse-bhavcopy-five-year-v1-${{ runner.os }}-
+
       - name: Download five years of NSE legacy and UDiFF Bhavcopies
         run: |
           mkdir -p data/incoming
