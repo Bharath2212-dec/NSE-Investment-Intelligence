@@ -30,12 +30,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Download historical NSE UDiFF Bhavcopies
+      - name: Download five years of NSE legacy and UDiFF Bhavcopies
         run: |
           mkdir -p data/incoming
           python - <<'PY'
           from concurrent.futures import ThreadPoolExecutor, as_completed
-          from datetime import datetime, timedelta
+          from datetime import datetime, timedelta, date
           from zoneinfo import ZoneInfo
           from pathlib import Path
           import io
@@ -44,6 +44,7 @@ jobs:
 
           folder = Path("data/incoming")
           today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+          cutover = date(2024, 7, 8)
           headers = {
               "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
               "Accept": "*/*",
@@ -52,29 +53,43 @@ jobs:
 
           def fetch_day(offset):
               day = today - timedelta(days=offset)
-              filename = f"BhavCopy_NSE_CM_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
+              if day >= cutover:
+                  filename = f"BhavCopy_NSE_CM_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
+                  urls = [f"https://nsearchives.nseindia.com/content/cm/{filename}"]
+              else:
+                  month = day.strftime("%b").upper()
+                  filename = f"cm{day:%d}{month}{day:%Y}bhav.csv.zip"
+                  relative = f"content/historical/EQUITIES/{day:%Y}/{month}/{filename}"
+                  urls = [
+                      f"https://archives.nseindia.com/{relative}",
+                      f"https://nsearchives.nseindia.com/{relative}"
+                  ]
               path = folder / filename
               if path.exists() and zipfile.is_zipfile(path):
                   return filename, "already cached"
-              url = f"https://nsearchives.nseindia.com/content/cm/{filename}"
-              try:
-                  response = requests.get(url, headers=headers, timeout=25)
-                  if response.status_code == 200 and zipfile.is_zipfile(io.BytesIO(response.content)):
-                      path.write_bytes(response.content)
-                      return filename, "downloaded"
-                  return filename, f"not available (HTTP {response.status_code})"
-              except requests.RequestException as error:
-                  return filename, f"request error: {error}"
+              for url in urls:
+                  try:
+                      response = requests.get(url, headers=headers, timeout=25)
+                      if response.status_code == 200 and zipfile.is_zipfile(io.BytesIO(response.content)):
+                          path.write_bytes(response.content)
+                          return filename, "downloaded"
+                  except requests.RequestException:
+                      continue
+              return filename, "not available from NSE archive"
 
           results = []
           with ThreadPoolExecutor(max_workers=12) as pool:
-              futures = [pool.submit(fetch_day, offset) for offset in range(1900)]
+              futures = [pool.submit(fetch_day, offset) for offset in range(2200)]
               for future in as_completed(futures):
                   results.append(future.result())
 
           successful = [name for name, status in results
                         if status in ("downloaded", "already cached")]
+          legacy_count = sum(1 for name in successful if name.startswith("cm"))
+          udiff_count = len(successful) - legacy_count
           print(f"Valid NSE archives available: {len(successful)}")
+          print(f"Legacy-format archives: {legacy_count}")
+          print(f"UDiFF-format archives: {udiff_count}")
           for name, status in sorted(results):
               if status in ("downloaded", "already cached"):
                   print(f"{status}: {name}")
@@ -83,11 +98,11 @@ jobs:
               raise SystemExit("No valid NSE historical Bhavcopy archives were found.")
           PY
 
-      - name: Process up to 1,250 trading sessions (approximately five years)
+      - name: Process and validate at least five years of trading history
         run: |
           mkdir -p output
           shopt -s nullglob
-          FILES=(data/incoming/BhavCopy_NSE_CM_0_0_0_*_F_0000.csv.zip)
+          FILES=(data/incoming/*.csv.zip)
           if [ "${#FILES[@]}" -eq 0 ]; then
             echo "No NSE archive ZIP files found."
             exit 1
