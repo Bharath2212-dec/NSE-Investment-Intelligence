@@ -17,7 +17,7 @@ def build():
     oi=rows(out/"fo_option_oi_by_strike.csv",2500)
     status=rows(out/"fo_data_status.csv",5)
     global_companies=rows(out/"global_companies.csv",100000)
-    global_status=rows(out/"global_directory_status.json",1)
+    global_status=json.loads((out/"global_directory_status.json").read_text(encoding="utf-8")) if (out/"global_directory_status.json").exists() else {}
     fundamentals_path=out/"fundamentals_data.json"
     try:
         fundamentals=json.loads(fundamentals_path.read_text(encoding="utf-8")) if fundamentals_path.exists() else {"status":"not_built","companies":{}}
