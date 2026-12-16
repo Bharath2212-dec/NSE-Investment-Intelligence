@@ -67,10 +67,27 @@ jobs:
       - name: Validate analysis-engine outputs
         run: |
           set -euo pipefail
-          python -m py_compile src/build_global_financials.py
-          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html global_financials.csv global_financials.json global_financials_status.json; do
-            test -s "output/$file"
+          python -m py_compile src/build_global_financials.py src/build_global_directory.py src/build_supply_chain.py
+          # Core NSE analysis outputs are mandatory. Optional global enrichment
+          # must emit explicit status + schema-correct empty files if unavailable.
+          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html; do
+            if [ ! -s "output/$file" ]; then echo "::error::Required analysis output missing or empty: $file"; exit 1; fi
           done
+          for file in global_companies.csv global_directory_status.json global_financials.csv global_financials.json global_financials_status.json; do
+            if [ ! -s "output/$file" ]; then echo "::error::Global enrichment output missing: $file"; exit 1; fi
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          out = Path("output")
+          for name in ("global_directory_status.json", "global_financials_status.json"):
+              status = json.loads((out / name).read_text())
+              print(f"{name}: {status.get('status')} | records={status.get('records', 0)}")
+          facts = json.loads((out / "global_financials.json").read_text())
+          if not isinstance(facts, list):
+              raise SystemExit("global_financials.json must contain a JSON array")
+          print(f"Global financial facts validated: {len(facts)}")
+          PY
           echo "Analysis output sizes:"
           du -ah output | sort -h | tail -25
 
