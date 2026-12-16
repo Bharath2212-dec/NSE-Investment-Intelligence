@@ -79,7 +79,7 @@ function ensureTerminalModule(name){
    if(fs)fs.oninput=foTable;if(ft)ft.onchange=foTable;if(os)os.oninput=oiTable;
    var expiries=Array.from(new Set((F.oi||[]).map(function(x){return String(x.expiry)}))).sort();
    if(oe){oe.innerHTML="<option value=''>All expiries</option>"+expiries.map(function(x){return "<option>"+esc(x)+"</option>"}).join("");oe.onchange=oiTable;}
-  }else if(name==="research"){R=d;}
+  }else if(name==="research"){R=d;if(selectedCompany&&document.getElementById("company")&&document.getElementById("company").classList.contains("active"))drawCompany(selectedCompany);}
   terminalModuleLoaded[name]=true;
   return true;
  }).catch(function(e){terminalModulePromises[name]=null;console.error("Deferred "+name+" data unavailable:",e);return false;});
@@ -88,7 +88,7 @@ function ensureTerminalModule(name){
 '''
     html = replace_once(html, 'function openTab(id){document.querySelectorAll(".tab")', loader + '\nfunction openTab(id){document.querySelectorAll(".tab")', "tab loader insertion")
     old_open = 'function openTab(id){document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});var target=document.getElementById(id);if(target)target.classList.add("active");document.querySelectorAll(".side-link[data-tab]").forEach(function(b){b.classList.toggle("active",b.dataset.tab===id)});if(id==="technical")drawTech();if(id==="company"&&selectedCompany)drawCompany(selectedCompany)}'
-    new_open = 'function openTab(id){document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});var target=document.getElementById(id);if(target)target.classList.add("active");document.querySelectorAll(".side-link[data-tab]").forEach(function(b){b.classList.toggle("active",b.dataset.tab===id)});if(id==="universe"||id==="company"||id==="ai-desk")ensureTerminalModule("universe");if(id==="fo")ensureTerminalModule("derivatives");if(id==="company")ensureTerminalModule("research");if(id==="technical")drawTech();if(id==="company"&&selectedCompany)drawCompany(selectedCompany)}'
+    new_open = 'function openTab(id){document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});var target=document.getElementById(id);if(target)target.classList.add("active");document.querySelectorAll(".side-link[data-tab]").forEach(function(b){b.classList.toggle("active",b.dataset.tab===id)});if(id==="universe"||id==="company"||id==="ai-desk")ensureTerminalModule("universe");if(id==="fo")ensureTerminalModule("derivatives");if(id==="company"){Promise.all([ensureTerminalModule("universe"),ensureTerminalModule("research")]).then(function(results){if(results.every(Boolean)&&selectedCompany)drawCompany(selectedCompany);});}if(id==="technical")drawTech();}'
     html = replace_once(html, old_open, new_open, "openTab replacement")
 
     old_search = 'document.getElementById("globalSearch").addEventListener("input",function(){updateSearchSuggestions(this.value)});'
