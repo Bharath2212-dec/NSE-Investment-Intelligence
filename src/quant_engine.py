@@ -273,8 +273,14 @@ def build(input_csv, output_dir):
     history_close = {}
     date_index = {pd.Timestamp(day): i for i, day in enumerate(history_dates)}
     eligible_symbols = set(m["symbol"])
+    # Preserve legacy ticker history needed to build continuous issuer charts.
+    history_aliases = {"ETERNAL": ["ZOMATO"]}
+    history_symbols = set(eligible_symbols)
+    for current_symbol, aliases in history_aliases.items():
+        if current_symbol in eligible_symbols:
+            history_symbols.update(aliases)
     for symbol, g in groups.items():
-        if symbol in eligible_symbols:
+        if symbol in history_symbols:
             values = [None] * len(history_dates)
             for row in g.tail(1250).itertuples():
                 idx = date_index.get(pd.Timestamp(row.trading_date))
