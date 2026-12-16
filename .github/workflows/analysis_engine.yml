@@ -50,6 +50,9 @@ jobs:
       - name: Build global issuer directory from official SEC data
         run: python src/build_global_directory.py --output-dir output
 
+      - name: Build global issuer financial facts from SEC XBRL
+        run: python src/build_global_financials.py --output-dir output --years 3
+
       - name: Calculate quantitative metrics and history
         run: |
           python src/build_dashboard.py --input output/equities.csv --output-dir output
