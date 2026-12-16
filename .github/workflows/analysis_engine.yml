@@ -47,6 +47,9 @@ jobs:
       - name: Build cash and derivatives market universe
         run: python src/build_universe.py --output-dir output
 
+      - name: Build global issuer directory from official SEC data
+        run: python src/build_global_directory.py --output-dir output
+
       - name: Calculate quantitative metrics and history
         run: |
           python src/build_dashboard.py --input output/equities.csv --output-dir output
