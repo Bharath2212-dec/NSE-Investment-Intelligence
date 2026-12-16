@@ -254,6 +254,17 @@ def run(output_dir):
             # Spread uncached / expired lookups over successive daily runs instead of
             # letting slow search providers hold the entire dashboard deployment.
             if refreshed >= MAX_REFRESH_PER_RUN:
+                # Keep previously collected evidence visible while refresh work is
+                # spread across scheduled runs; never drop cached research just
+                # because this run reached its network-search budget.
+                all_candidates.extend(cached.get("candidates", []))
+                all_evidence.extend(cached.get("evidence", []))
+                for doc in docs:
+                    all_sources.append({
+                        "company_symbol": symbol, "source_type": "discovered_annual_report_or_BRSR",
+                        "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": "",
+                        "source_status": "stale_cached_not_refreshed"
+                    })
                 continue
             try:
                 docs = search_documents(session, symbol, name)
