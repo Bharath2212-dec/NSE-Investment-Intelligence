@@ -38,7 +38,9 @@ def main():
         },
         "terminal_global.json": {
             "global_companies": data.get("global_companies", []),
-            "global_status": data.get("global_status", [])
+            "global_status": data.get("global_status", []),
+            "global_financials": data.get("global_financials", []),
+            "global_financials_status": data.get("global_financials_status", {"status": "not_built", "records": 0})
         }
     }
     for filename, payload in modules.items():
