@@ -9,6 +9,18 @@ INVIT_PATTERN = re.compile(r"\bINVIT\b|INFRASTRUCTURE INVESTMENT TRUST", re.I)
 GOLD_PATTERN = re.compile(r"GOLD", re.I)
 SILVER_PATTERN = re.compile(r"SILVER", re.I)
 
+def is_test_instrument(symbol, isin="", security_name=""):
+    """Identify obvious exchange test/dummy records without excluding real listings."""
+    symbol = str(symbol or "").strip().upper()
+    isin = str(isin or "").strip().upper()
+    security_name = str(security_name or "").strip().upper()
+    return (
+        "NSETEST" in symbol
+        or "NSETEST" in security_name
+        or isin.startswith("DUMMY")
+    )
+
+
 def classify_cash(row):
     symbol = str(row.get("symbol", "") or "")
     name = str(row.get("security_name", "") or "")
@@ -32,7 +44,13 @@ def build(output_dir):
         raise SystemExit("Missing all_securities.csv; run process_nse_zip.py first.")
     cash = pd.read_csv(cash_path, low_memory=False)
     if "security_name" not in cash: cash["security_name"] = ""
+    if "isin" not in cash: cash["isin"] = ""
     if cash.empty: raise SystemExit("No cash-market securities found.")
+    cash_test = cash.apply(
+        lambda r: is_test_instrument(r.get("symbol"), r.get("isin"), r.get("security_name")),
+        axis=1,
+    )
+    cash = cash[~cash_test].copy()
     cash["trading_date"] = pd.to_datetime(cash["trading_date"], errors="coerce")
     latest = cash["trading_date"].max()
     cash = cash[cash["trading_date"] == latest].copy()
@@ -76,6 +94,13 @@ def build(output_dir):
                 m["security_name"] = master[name_col].astype(str).str.strip() if name_col else ""
                 m["master_type"] = master[type_col].astype(str).str.strip() if type_col else ""
                 m["master_category"] = master[cat_col].astype(str).str.strip() if cat_col else ""
+                # NSE's security master can contain explicit dummy/test instruments.
+                # Keep real inactive listings, but never publish exchange test records.
+                test_rows = m.apply(
+                    lambda r: is_test_instrument(r["symbol"], r["isin"], r["security_name"]),
+                    axis=1,
+                )
+                m = m[~test_rows].copy()
                 if status_col:
                     active = master[status_col].astype(str).str.strip().str.upper()
                     active_values = {"ACTIVE", "ACT", "A", "Y", "1"}
