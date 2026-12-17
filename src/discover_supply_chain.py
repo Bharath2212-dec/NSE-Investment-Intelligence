@@ -122,7 +122,7 @@ def classify_relationship_table(header):
         if "name" not in cell:
             continue
         for kind, words in RELATION_WORDS.items():
-            if any(re.search(r"\\b" + re.escape(word) + r"\\b", cell) for word in words):
+            if any(re.search(r"\b" + re.escape(word) + r"\b", cell) for word in words):
                 matches.append((kind, index))
     kinds = {kind for kind, _ in matches}
     if len(kinds) != 1 or not matches:
@@ -154,9 +154,9 @@ def is_plausible_name(value):
                "queries", "feedback", "policy", "principle", "management process")
     if normalized in generic_labels or any(x in low for x in blocked):
         return False
-    if re.fullmatch(r"[\\d\\s.,%()/\\-]+", value):
+    if re.fullmatch(r"[\d\s.,%()/\-]+", value):
         return False
-    if re.match(r"^(national|international)(?:\\s|$)", normalized):
+    if re.match(r"^(national|international)(?:\s|$)", normalized):
         return False
     return True
 
