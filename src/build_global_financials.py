@@ -30,45 +30,51 @@ HEADERS = {
 # Metric tags are ordered by preferred standard concept. Each frame is fetched
 # across all companies for a year, avoiding thousands of per-company requests.
 METRICS = {
-    "revenue": {
-        "period": "duration",
-        "concepts": [("us-gaap", "RevenueFromContractWithCustomerExcludingAssessedTax"),
-                     ("us-gaap", "Revenues"), ("us-gaap", "SalesRevenueNet"),
-                     ("ifrs-full", "Revenue")],
-    },
-    "net_income": {
-        "period": "duration",
-        "concepts": [("us-gaap", "NetIncomeLoss"), ("ifrs-full", "ProfitLoss")],
-    },
-    "total_assets": {
-        "period": "instant",
-        "concepts": [("us-gaap", "Assets"), ("ifrs-full", "Assets")],
-    },
-    "total_liabilities": {
-        "period": "instant",
-        "concepts": [("us-gaap", "Liabilities"), ("ifrs-full", "Liabilities")],
-    },
-    "shareholders_equity": {
-        "period": "instant",
-        "concepts": [("us-gaap", "StockholdersEquity"),
-                     ("us-gaap", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
-                     ("ifrs-full", "Equity")],
-    },
-    "cash_and_equivalents": {
-        "period": "instant",
-        "concepts": [("us-gaap", "CashAndCashEquivalentsAtCarryingValue"),
-                     ("ifrs-full", "CashAndCashEquivalents")],
-    },
-    "operating_cash_flow": {
-        "period": "duration",
-        "concepts": [("us-gaap", "NetCashProvidedByUsedInOperatingActivities"),
-                     ("ifrs-full", "CashFlowsFromUsedInOperatingActivities")],
-    },
-    "capital_expenditure": {
-        "period": "duration",
-        "concepts": [("us-gaap", "PaymentsToAcquirePropertyPlantAndEquipment"),
-                     ("ifrs-full", "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities")],
-    },
+    "revenue": {"period": "duration", "concepts": [
+        ("us-gaap", "RevenueFromContractWithCustomerExcludingAssessedTax"),
+        ("us-gaap", "Revenues"), ("us-gaap", "SalesRevenueNet"), ("ifrs-full", "Revenue")]},
+    "gross_profit": {"period": "duration", "concepts": [
+        ("us-gaap", "GrossProfit"), ("ifrs-full", "GrossProfit")]},
+    "operating_income": {"period": "duration", "concepts": [
+        ("us-gaap", "OperatingIncomeLoss"), ("ifrs-full", "OperatingProfitLoss")]},
+    "net_income": {"period": "duration", "concepts": [
+        ("us-gaap", "NetIncomeLoss"), ("ifrs-full", "ProfitLoss")]},
+    "total_assets": {"period": "instant", "concepts": [
+        ("us-gaap", "Assets"), ("ifrs-full", "Assets")]},
+    "total_liabilities": {"period": "instant", "concepts": [
+        ("us-gaap", "Liabilities"), ("ifrs-full", "Liabilities")]},
+    "shareholders_equity": {"period": "instant", "concepts": [
+        ("us-gaap", "StockholdersEquity"),
+        ("us-gaap", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
+        ("ifrs-full", "Equity")]},
+    "current_assets": {"period": "instant", "concepts": [
+        ("us-gaap", "AssetsCurrent"), ("ifrs-full", "CurrentAssets")]},
+    "current_liabilities": {"period": "instant", "concepts": [
+        ("us-gaap", "LiabilitiesCurrent"), ("ifrs-full", "CurrentLiabilities")]},
+    "short_term_debt": {"period": "instant", "concepts": [
+        ("us-gaap", "ShortTermBorrowings"), ("us-gaap", "ShortTermDebtCurrent"),
+        ("ifrs-full", "CurrentBorrowings")]},
+    "long_term_debt": {"period": "instant", "concepts": [
+        ("us-gaap", "LongTermDebtNoncurrent"), ("us-gaap", "LongTermDebt"),
+        ("ifrs-full", "NoncurrentBorrowings")]},
+    "cash_and_equivalents": {"period": "instant", "concepts": [
+        ("us-gaap", "CashAndCashEquivalentsAtCarryingValue"),
+        ("ifrs-full", "CashAndCashEquivalents")]},
+    "inventory": {"period": "instant", "concepts": [
+        ("us-gaap", "InventoryNet"), ("ifrs-full", "Inventories")]},
+    "interest_expense": {"period": "duration", "concepts": [
+        ("us-gaap", "InterestExpenseNonOperating"),
+        ("us-gaap", "InterestAndDebtExpense"), ("ifrs-full", "FinanceCosts")]},
+    "depreciation_amortization": {"period": "duration", "concepts": [
+        ("us-gaap", "DepreciationDepletionAndAmortization"),
+        ("us-gaap", "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment"),
+        ("ifrs-full", "DepreciationDepletionAndAmortisationExpense")]},
+    "operating_cash_flow": {"period": "duration", "concepts": [
+        ("us-gaap", "NetCashProvidedByUsedInOperatingActivities"),
+        ("ifrs-full", "CashFlowsFromUsedInOperatingActivities")]},
+    "capital_expenditure": {"period": "duration", "concepts": [
+        ("us-gaap", "PaymentsToAcquirePropertyPlantAndEquipment"),
+        ("ifrs-full", "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities")]},
 }
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}
 
