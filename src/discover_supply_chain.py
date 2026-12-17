@@ -114,17 +114,49 @@ def relation_type(text):
             return kind
     return ""
 
+def classify_relationship_table(header):
+    """Return a relationship type and counterparty-name column only for explicit headers."""
+    cleaned = [clean(cell).lower() for cell in header]
+    matches = []
+    for index, cell in enumerate(cleaned):
+        if "name" not in cell:
+            continue
+        for kind, words in RELATION_WORDS.items():
+            if any(re.search(r"\\b" + re.escape(word) + r"\\b", cell) for word in words):
+                matches.append((kind, index))
+    kinds = {kind for kind, _ in matches}
+    if len(kinds) != 1 or not matches:
+        return "", None
+    return matches[0]
+
+
 def is_plausible_name(value):
     value = clean(value)
     if len(value) < 3 or len(value) > 140 or not re.search(r"[A-Za-z]", value):
         return False
     low = value.lower()
+    normalized = re.sub(r"[^a-z]+", " ", low).strip()
+    generic_labels = {
+        "national", "international", "national no of states", "international no of countries",
+        "employees", "workers", "differently abled employees", "differently abled workers",
+        "investors", "shareholders", "customers", "customer", "suppliers", "supplier",
+        "vendors", "vendor", "dealers", "dealer", "distributors", "distributor",
+        "retailers", "retailer", "other", "others", "other please specify",
+        "group", "industry", "banking and capital market", "insurance", "emerging industries",
+        "r d", "capex", "wages", "data privacy", "advertising", "cyber security",
+        "delivery of essential services", "safe and responsible usage",
+        "recycling and or safe disposal", "voluntary recalls",
+        "discrimination at workplace", "policy and management processes",
+    }
     blocked = ("supplier name", "customer name", "vendor name", "dealer name", "particulars", "description",
                "total", "amount", "percentage", "share of", "not applicable", "not available",
-               "confidential", "name of the", "relationship", "counterparty")
-    if any(x in low for x in blocked):
+               "confidential", "name of the", "relationship", "counterparty", "contact us",
+               "queries", "feedback", "policy", "principle", "management process")
+    if normalized in generic_labels or any(x in low for x in blocked):
         return False
-    if re.fullmatch(r"[\d\s.,%()/\-]+", value):
+    if re.fullmatch(r"[\\d\\s.,%()/\\-]+", value):
+        return False
+    if re.match(r"^(national|international)(?:\\s|$)", normalized):
         return False
     return True
 
@@ -177,15 +209,11 @@ def extract_pdf(symbol, company_name, doc, session):
                 if not rows or len(rows) < 2:
                     continue
                 header = [clean(x).lower() for x in rows[0]]
-                header_text = " ".join(header)
-                page_kind = relation_type(header_text + " " + text[:1800])
-                if not page_kind:
-                    continue
-                name_col = next((i for i, h in enumerate(header) if "name" in h and any(w in h for w in ("supplier","vendor","customer","buyer","dealer","distributor"))), None)
-                if name_col is None:
-                    # A table with a relationship-specific heading and a clear first-column name is still only a candidate.
-                    name_col = 0 if any(w in text[:1800].lower() for w in RELATION_WORDS[page_kind]) else None
-                if name_col is None:
+                # Never infer a relationship from keywords elsewhere on the page:
+                # BRSR pages often mention customers/suppliers while containing
+                # unrelated tables (employees, policies, geographies, etc.).
+                page_kind, name_col = classify_relationship_table(header)
+                if not page_kind or name_col is None:
                     continue
                 for row in rows[1:]:
                     if name_col >= len(row):
@@ -200,7 +228,7 @@ def extract_pdf(symbol, company_name, doc, session):
                         "geography": "", "value": "", "value_currency": "",
                         "share_pct": "", "fiscal_year": "",
                         "source_url": doc["url"], "source_title": doc["title"],
-                        "source_page": page_index + 1, "evidence_excerpt": clean(text)[:700],
+                        "source_page": page_index + 1, "evidence_excerpt": clean(" | ".join(clean(cell) for cell in row if clean(cell)))[:700],
                         "confidence": "low_candidate", "disclosure_status": "candidate_needs_review"
                     })
         pdf.close()
