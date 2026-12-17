@@ -26,6 +26,7 @@ MAX_COMPANIES = 250
 MAX_REFRESH_PER_RUN = 20
 MAX_PDFS_PER_COMPANY = 1
 MAX_PDF_BYTES = 20 * 1024 * 1024
+EXTRACTOR_VERSION = 2
 RELATION_WORDS = {
     "supplier": ("supplier", "suppliers", "vendor", "vendors", "raw material supplier"),
     "customer": ("customer", "customers", "buyer", "buyers", "client", "clients"),
@@ -255,6 +256,7 @@ def run(output_dir):
             continue
         cached = cache.get(symbol, {})
         cached_at = cached.get("checked_at", "")
+        cache_version = cached.get("extractor_version", 0)
         fresh = False
         docs = cached.get("documents", [])
         # Empty search results must not be cached for 30 days. Retry them daily;
@@ -262,7 +264,7 @@ def run(output_dir):
         try:
             checked = datetime.fromisoformat(cached_at.replace("Z", "+00:00"))
             cache_days = 30 if docs else 1
-            fresh = checked > now - timedelta(days=cache_days)
+            fresh = checked > now - timedelta(days=cache_days) and cache_version == EXTRACTOR_VERSION
         except Exception:
             pass
         if fresh:
@@ -285,20 +287,22 @@ def run(output_dir):
                 # Keep previously collected evidence visible while refresh work is
                 # spread across scheduled runs; never drop cached research just
                 # because this run reached its network-search budget.
-                all_candidates.extend(cached.get("candidates", []))
+                if cache_version == EXTRACTOR_VERSION:
+                    all_candidates.extend(cached.get("candidates", []))
                 all_evidence.extend(cached.get("evidence", []))
                 for doc in docs:
                     all_sources.append({
                         "company_symbol": symbol, "source_type": "discovered_annual_report_or_BRSR",
                         "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": "",
-                        "source_status": "stale_cached_not_refreshed"
+                        "source_status": "stale_cache_candidates_suppressed" if cache_version != EXTRACTOR_VERSION else "stale_cached_not_refreshed"
                     })
                 continue
-            try:
-                docs = search_documents(session, symbol, name)
-            except Exception as exc:
-                print(f"[{index}/{len(companies)}] {symbol}: search unavailable: {clean(exc)[:100]}")
-                docs = []
+            if not docs:
+                try:
+                    docs = search_documents(session, symbol, name)
+                except Exception as exc:
+                    print(f"[{index}/{len(companies)}] {symbol}: search unavailable: {clean(exc)[:100]}")
+                    docs = []
             refreshed += 1
             time.sleep(0.05)
         company_candidates, company_evidence = [], []
@@ -316,7 +320,8 @@ def run(output_dir):
         all_candidates.extend(company_candidates)
         all_evidence.extend(company_evidence)
         cache[symbol] = {
-            "checked_at": cached_at if fresh else now.isoformat(),
+            "extractor_version": EXTRACTOR_VERSION,
+            "checked_at": now.isoformat(),
             "documents": docs, "candidates": company_candidates, "evidence": company_evidence
         }
         if index % 25 == 0:
