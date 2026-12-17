@@ -10,6 +10,8 @@ on:
       - ".github/workflows/analysis_engine.yml"
       - ".github/workflows/data_engine.yml"
       - "src/build_supply_chain.py"
+      - "src/build_fundamentals.py"
+      - "tests/test_fundamentals_calculations.py"
       - "src/discover_supply_chain.py"
       - "src/quant_engine.py"
       - "src/process_nse_fo.py"
@@ -84,6 +86,8 @@ jobs:
           print("Extracted embedded dashboard JavaScript.")
           PY
           node --check /tmp/dashboard.js
+      - name: Test filing-based financial calculations
+        run: python -m unittest discover -s tests -p 'test_fundamentals_calculations.py'
       - name: Test split-payload rewrite against generated terminal HTML
         run: |
           python - <<'PY'
