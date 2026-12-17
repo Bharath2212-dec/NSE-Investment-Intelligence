@@ -49,10 +49,10 @@ def normalize(payload, url):
     for col in ("cik", "company_name", "ticker", "exchange"):
         if col not in frame:
             frame[col] = ""
-    frame["cik"] = frame["cik"].astype(str).str.replace(r"\\.0$", "", regex=True).str.zfill(10)
+    frame["cik"] = frame["cik"].astype(str).str.replace(r"\.0$", "", regex=True).str.zfill(10)
     for col in ("company_name", "ticker", "exchange"):
         frame[col] = frame[col].fillna("").astype(str).str.strip()
-    frame = frame[(frame["cik"].str.fullmatch(r"\\d{10}")) &
+    frame = frame[(frame["cik"].str.fullmatch(r"\d{10}")) &
                   (frame["company_name"] != "") & (frame["ticker"] != "")]
     if frame.empty:
         raise ValueError("SEC directory response contained no valid issuer rows")
