@@ -54,6 +54,13 @@ def build(output_dir):
     rel=read_csv(BASE/"relationships.csv",REL_COLUMNS)
     metrics=read_csv(BASE/"disclosure_metrics.csv",METRIC_COLUMNS)
     sources=read_csv(BASE/"company_sources.csv",SOURCE_COLUMNS)
+    # Discovery writes issuer report URLs to discovered_sources.csv. Merge those
+    # records into the source register; previously this builder read only the
+    # manual company_sources.csv and silently discarded all discovered URLs.
+    discovered=read_csv(BASE/"discovered_sources.csv",SOURCE_COLUMNS)
+    if not discovered.empty:
+        sources=pd.concat([sources,discovered],ignore_index=True)
+        sources=sources.drop_duplicates(["company_symbol","source_url"],keep="last")
     candidates=read_csv(BASE/"relationships_candidates.csv",CANDIDATE_COLUMNS)
     evidence=read_csv(BASE/"disclosure_evidence.csv",EVIDENCE_COLUMNS)
     # Keep only evidence-backed named counterparties. No inferred names are fabricated.
