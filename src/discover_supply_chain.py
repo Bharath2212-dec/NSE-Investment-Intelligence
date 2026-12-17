@@ -287,20 +287,22 @@ def run(output_dir):
                 # Keep previously collected evidence visible while refresh work is
                 # spread across scheduled runs; never drop cached research just
                 # because this run reached its network-search budget.
-                all_candidates.extend(cached.get("candidates", []))
+                if cache_version == EXTRACTOR_VERSION:
+                    all_candidates.extend(cached.get("candidates", []))
                 all_evidence.extend(cached.get("evidence", []))
                 for doc in docs:
                     all_sources.append({
                         "company_symbol": symbol, "source_type": "discovered_annual_report_or_BRSR",
                         "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": "",
-                        "source_status": "stale_cached_not_refreshed"
+                        "source_status": "stale_cache_candidates_suppressed" if cache_version != EXTRACTOR_VERSION else "stale_cached_not_refreshed"
                     })
                 continue
-            try:
-                docs = search_documents(session, symbol, name)
-            except Exception as exc:
-                print(f"[{index}/{len(companies)}] {symbol}: search unavailable: {clean(exc)[:100]}")
-                docs = []
+            if not docs:
+                try:
+                    docs = search_documents(session, symbol, name)
+                except Exception as exc:
+                    print(f"[{index}/{len(companies)}] {symbol}: search unavailable: {clean(exc)[:100]}")
+                    docs = []
             refreshed += 1
             time.sleep(0.05)
         company_candidates, company_evidence = [], []
