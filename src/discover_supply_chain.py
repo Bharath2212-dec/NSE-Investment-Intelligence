@@ -26,6 +26,7 @@ MAX_COMPANIES = 250
 MAX_REFRESH_PER_RUN = 20
 MAX_PDFS_PER_COMPANY = 1
 MAX_PDF_BYTES = 20 * 1024 * 1024
+EXTRACTOR_VERSION = 2
 RELATION_WORDS = {
     "supplier": ("supplier", "suppliers", "vendor", "vendors", "raw material supplier"),
     "customer": ("customer", "customers", "buyer", "buyers", "client", "clients"),
@@ -255,6 +256,7 @@ def run(output_dir):
             continue
         cached = cache.get(symbol, {})
         cached_at = cached.get("checked_at", "")
+        cache_version = cached.get("extractor_version", 0)
         fresh = False
         docs = cached.get("documents", [])
         # Empty search results must not be cached for 30 days. Retry them daily;
@@ -262,7 +264,7 @@ def run(output_dir):
         try:
             checked = datetime.fromisoformat(cached_at.replace("Z", "+00:00"))
             cache_days = 30 if docs else 1
-            fresh = checked > now - timedelta(days=cache_days)
+            fresh = checked > now - timedelta(days=cache_days) and cache_version == EXTRACTOR_VERSION
         except Exception:
             pass
         if fresh:
@@ -316,7 +318,8 @@ def run(output_dir):
         all_candidates.extend(company_candidates)
         all_evidence.extend(company_evidence)
         cache[symbol] = {
-            "checked_at": cached_at if fresh else now.isoformat(),
+            "extractor_version": EXTRACTOR_VERSION,
+            "checked_at": now.isoformat(),
             "documents": docs, "candidates": company_candidates, "evidence": company_evidence
         }
         if index % 25 == 0:
