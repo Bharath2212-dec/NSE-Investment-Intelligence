@@ -45,7 +45,7 @@ def normalize(payload, url):
         frame = pd.DataFrame(list(payload.values()))
     else:
         raise ValueError("Unexpected SEC issuer-directory JSON shape")
-    frame = frame.rename(columns={"cik_str": "cik", "name": "company_name"})
+    frame = frame.rename(columns={"cik_str": "cik", "name": "company_name", "title": "company_name"})
     for col in ("cik", "company_name", "ticker", "exchange"):
         if col not in frame:
             frame[col] = ""
