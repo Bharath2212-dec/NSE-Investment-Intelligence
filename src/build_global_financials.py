@@ -23,7 +23,7 @@ from urllib3.util.retry import Retry
 BASE = "https://data.sec.gov/api/xbrl/frames"
 SEC_ARCHIVE = "https://www.sec.gov/Archives/edgar/data"
 CONTACT = os.environ.get("SEC_CONTACT", "").strip()
-CONTACT_VALID = bool(re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", CONTACT))
+CONTACT_VALID = bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", CONTACT))
 HEADERS = {
     "User-Agent": f"NSE Investment Intelligence research contact {CONTACT}",
     "Accept": "application/json",
