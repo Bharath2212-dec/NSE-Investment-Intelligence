@@ -3,6 +3,10 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
+TERMINAL_UNIVERSE_LIMIT = 50000
+TERMINAL_OPTIONS_LIMIT = 50000
+TERMINAL_OI_LIMIT = 25000
+
 def rows(path, limit=1000):
     p=Path(path)
     if not p.exists(): return []
@@ -11,10 +15,10 @@ def rows(path, limit=1000):
 def build():
     out=Path("output")
     stocks=rows(out/"quantitative_stock_metrics.csv",10000)
-    universe=rows(out/"market_universe.csv",30000)
+    universe=rows(out/"market_universe.csv",TERMINAL_UNIVERSE_LIMIT)
     futures=rows(out/"fo_futures_scan.csv",10000)
-    options=rows(out/"fo_option_chain_eod.csv",2500)
-    oi=rows(out/"fo_option_oi_by_strike.csv",2500)
+    options=rows(out/"fo_option_chain_eod.csv",TERMINAL_OPTIONS_LIMIT)
+    oi=rows(out/"fo_option_oi_by_strike.csv",TERMINAL_OI_LIMIT)
     status=rows(out/"fo_data_status.csv",5)
     global_companies=rows(out/"global_companies.csv",100000)
     global_status=json.loads((out/"global_directory_status.json").read_text(encoding="utf-8")) if (out/"global_directory_status.json").exists() else {}
