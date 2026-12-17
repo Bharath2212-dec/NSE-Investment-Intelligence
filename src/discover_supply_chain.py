@@ -152,7 +152,7 @@ def is_plausible_name(value):
                "amount", "percentage", "share of", "not applicable", "not available",
                "confidential", "name of the", "relationship", "counterparty", "contact us",
                "queries", "feedback", "policy", "principle", "management process")
-    if normalized in generic_labels or any(re.search(r"\\b" + re.escape(x) + r"\\b", low) for x in blocked):
+    if normalized in generic_labels or any(re.search(r"\b" + re.escape(x) + r"\b", low) for x in blocked):
         return False
     if re.fullmatch(r"[\d\s.,%()/\-]+", value):
         return False
