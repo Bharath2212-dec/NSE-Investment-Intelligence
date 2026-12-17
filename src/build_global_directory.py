@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Build a public issuer directory from the SEC's official ticker/exchange file.
+"""Build a filing-linked SEC issuer directory with resilient official-source fallbacks.
 
-SEC access is an optional enrichment source: temporary blocks (including HTTP 403)
-must not stop the core NSE analysis and dashboard deployment. Existing directory
-data is preserved when a refresh cannot be completed.
+Coverage is SEC reporting issuers, not every company worldwide. A failed refresh
+preserves a prior successful cache and is reported explicitly.
 """
 from pathlib import Path
 import json
@@ -12,20 +11,56 @@ from datetime import datetime, timezone
 
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
-URL = "https://www.sec.gov/files/company_tickers_exchange.json"
-# SEC asks automated clients to identify themselves with a descriptive User-Agent.
-# GitHub Actions egress may still be blocked; the source is therefore non-fatal.
-CONTACT = os.environ.get("SEC_CONTACT", "maintainer contact not configured")
+URLS = [
+    "https://www.sec.gov/files/company_tickers_exchange.json",
+    "https://www.sec.gov/files/company_tickers.json",
+]
+CONTACT = os.environ.get("SEC_CONTACT", "").strip()
 HEADERS = {
-    "User-Agent": f"NSE-Investment-Intelligence research demo contact: {CONTACT}",
+    "User-Agent": f"NSE Investment Intelligence contact {CONTACT or 'SEC contact not configured'}",
     "Accept": "application/json",
+    "Accept-Encoding": "gzip, deflate",
 }
+COLUMNS = ["cik", "company_name", "ticker", "exchange", "coverage", "source", "source_url"]
 
 
-def write_status(out: Path, status: dict) -> None:
-    (out / "global_directory_status.json").write_text(
-        json.dumps(status, indent=2), encoding="utf-8"
+def make_session():
+    session = requests.Session()
+    retry = Retry(total=4, connect=4, read=3, backoff_factor=1.5,
+                  status_forcelist=(429, 500, 502, 503, 504),
+                  allowed_methods=("GET",), respect_retry_after_header=True)
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    session.headers.update(HEADERS)
+    return session
+
+
+def normalize(payload, url):
+    if isinstance(payload, dict) and isinstance(payload.get("data"), list):
+        frame = pd.DataFrame(payload["data"], columns=payload.get("fields", []))
+    elif isinstance(payload, dict):
+        # SEC company_tickers.json is an object keyed by row number.
+        frame = pd.DataFrame(list(payload.values()))
+    else:
+        raise ValueError("Unexpected SEC issuer-directory JSON shape")
+    frame = frame.rename(columns={"cik_str": "cik", "name": "company_name"})
+    for col in ("cik", "company_name", "ticker", "exchange"):
+        if col not in frame:
+            frame[col] = ""
+    frame["cik"] = frame["cik"].astype(str).str.replace(r"\.0$", "", regex=True).str.zfill(10)
+    for col in ("company_name", "ticker", "exchange"):
+        frame[col] = frame[col].fillna("").astype(str).str.strip()
+    frame = frame[(frame["cik"].str.fullmatch(r"\d{10}")) &
+                  (frame["company_name"] != "") & (frame["ticker"] != "")]
+    if frame.empty:
+        raise ValueError("SEC directory response contained no valid issuer rows")
+    frame["coverage"] = "SEC registrant / issuer; exchange listing where supplied"
+    frame["source"] = "US SEC official issuer directory"
+    frame["source_url"] = url
+    return frame[COLUMNS].drop_duplicates(["cik", "ticker", "exchange"]).sort_values(
+        ["company_name", "ticker"]
     )
 
 
@@ -34,86 +69,53 @@ def build(output_dir="output"):
     out.mkdir(parents=True, exist_ok=True)
     csv_path = out / "global_companies.csv"
     checked = datetime.now(timezone.utc).isoformat()
-
-    try:
-        response = requests.get(URL, headers=HEADERS, timeout=45)
-        response.raise_for_status()
-        payload = response.json()
-        frame = pd.DataFrame(payload.get("data", []), columns=payload.get("fields", []))
-        frame = frame.rename(columns={
-            "cik": "cik", "name": "company_name",
-            "ticker": "ticker", "exchange": "exchange"
-        })
-        for col in ["cik", "company_name", "ticker", "exchange"]:
-            if col not in frame:
-                frame[col] = ""
-        for col in ["company_name", "ticker", "exchange"]:
-            frame[col] = frame[col].fillna("").astype(str).str.strip()
-        frame = frame[(frame.ticker != "") & (frame.company_name != "")]
-        frame["coverage"] = "SEC registrant / issuer with US exchange listing"
-        frame["source"] = "US SEC company_tickers_exchange.json"
-        frame["source_url"] = URL
-        frame = frame.drop_duplicates(["ticker", "exchange", "cik"]).sort_values(
-            ["company_name", "ticker"]
-        )
+    errors, frame, used_url = [], None, None
+    client = make_session()
+    for url in URLS:
+        try:
+            response = client.get(url, timeout=45)
+            response.raise_for_status()
+            frame = normalize(response.json(), url)
+            used_url = url
+            break
+        except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
+            errors.append(f"{url}: {type(exc).__name__}: {exc}")
+    if frame is not None:
         frame.to_csv(csv_path, index=False)
         status = {
-            "status": "available",
-            "source": "US Securities and Exchange Commission",
-            "source_url": URL,
-            "records": int(len(frame)),
-            "generated_utc": checked,
-            "last_successful_refresh_utc": checked,
-            "coverage_note": (
-                "SEC registrants and issuers with US exchange listings; "
-                "not a complete global exchange master."
-            ),
-            "worldwide_entity_search": (
-                "GLEIF public LEI API queried on demand by the website."
-            ),
+            "status": "available", "source": "US Securities and Exchange Commission",
+            "source_url": used_url, "records": int(len(frame)),
+            "generated_utc": checked, "last_successful_refresh_utc": checked,
+            "fallback_used": used_url != URLS[0], "source_errors": errors,
+            "coverage_note": "SEC registrants/filers represented by the official SEC ticker directory. This is not a complete worldwide company or exchange master.",
+            "worldwide_entity_search": "GLEIF public LEI API is a separate entity-identity source and does not provide financial statements."
         }
-        write_status(out, status)
-        print("GLOBAL ISSUER DIRECTORY:", len(frame), "records")
-        print("STATUS: available")
-    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
-        # Never overwrite a previously good directory with an empty result.
+        print("GLOBAL ISSUER DIRECTORY:", len(frame), "records; source:", used_url)
+    else:
         preserved = csv_path.exists() and csv_path.stat().st_size > 0
-        previous_records = None
+        previous_records = 0
         if preserved:
             try:
-                previous_records = int(len(pd.read_csv(csv_path)))
+                previous_records = int(len(pd.read_csv(csv_path, dtype={"cik": str})))
             except Exception:
-                previous_records = None
-        else:
-            # A schema-correct empty file lets downstream dashboard code run safely.
-            pd.DataFrame(columns=[
-                "cik", "company_name", "ticker", "exchange",
-                "coverage", "source", "source_url"
-            ]).to_csv(csv_path, index=False)
-
+                preserved = False
+        if not preserved:
+            pd.DataFrame(columns=COLUMNS).to_csv(csv_path, index=False)
         status = {
             "status": "stale" if preserved else "unavailable",
             "source": "US Securities and Exchange Commission",
-            "source_url": URL,
-            "records": previous_records if preserved else 0,
-            "generated_utc": checked,
-            "last_successful_refresh_utc": None,
-            "reason": f"{type(exc).__name__}: {exc}",
-            "coverage_note": (
-                "SEC refresh failed; previously downloaded records were preserved. "
-                "They may be stale and are not a complete global exchange master."
-                if preserved else
-                "SEC refresh failed and no cached directory was available. "
-                "No issuer records are being represented as current."
-            ),
-            "worldwide_entity_search": (
-                "GLEIF public LEI API queried on demand by the website."
-            ),
+            "source_url": URLS[0], "records": previous_records,
+            "generated_utc": checked, "last_successful_refresh_utc": None,
+            "source_errors": errors,
+            "coverage_note": "SEC refresh failed. Cached records are retained when available; otherwise no issuer records are represented as current. This source does not cover every company worldwide.",
+            "worldwide_entity_search": "GLEIF public LEI API is a separate entity-identity source and does not provide financial statements."
         }
-        write_status(out, status)
-        print("GLOBAL ISSUER DIRECTORY: refresh unavailable; continuing safely.")
-        print("PRESERVED CACHED RECORDS:", previous_records if preserved else 0)
-        print("REASON:", status["reason"])
+        print("GLOBAL ISSUER DIRECTORY:", status["status"], "records:", previous_records)
+        for error in errors:
+            print("SOURCE ERROR:", error)
+    (out / "global_directory_status.json").write_text(
+        json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":
