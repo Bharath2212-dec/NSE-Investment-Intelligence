@@ -1,0 +1,47 @@
+import unittest
+
+from src.discover_supply_chain import classify_relationship_table, is_plausible_name
+
+
+class SupplyChainCandidateQualityTests(unittest.TestCase):
+    def test_requires_explicit_supplier_name_header(self):
+        self.assertEqual(
+            classify_relationship_table(["Supplier Name", "Material"]),
+            ("supplier", 0),
+        )
+
+    def test_requires_explicit_customer_name_header(self):
+        self.assertEqual(
+            classify_relationship_table(["Customer Name", "Revenue"]),
+            ("customer", 0),
+        )
+
+    def test_rejects_unrelated_table_even_when_page_mentions_suppliers(self):
+        self.assertEqual(
+            classify_relationship_table(["Employee Category", "Number of Employees"]),
+            ("", None),
+        )
+
+    def test_rejects_ambiguous_supplier_customer_header(self):
+        self.assertEqual(
+            classify_relationship_table(["Name of Suppliers / Customers"]),
+            ("", None),
+        )
+
+    def test_rejects_generic_brsr_labels(self):
+        for label in (
+            "National", "International", "Employees", "Workers",
+            "Differently Abled Employees", "Banking and Capital Market",
+            "Data privacy", "Wages", "Other",
+        ):
+            with self.subTest(label=label):
+                self.assertFalse(is_plausible_name(label))
+
+    def test_accepts_named_business_counterparties(self):
+        for name in ("Tata Steel Limited", "Hindustan Unilever Limited", "ABC Components Pvt Ltd"):
+            with self.subTest(name=name):
+                self.assertTrue(is_plausible_name(name))
+
+
+if __name__ == "__main__":
+    unittest.main()
