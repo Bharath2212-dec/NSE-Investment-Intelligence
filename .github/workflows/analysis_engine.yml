@@ -48,9 +48,13 @@ jobs:
         run: python src/build_universe.py --output-dir output
 
       - name: Build global issuer directory from official SEC data
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python src/build_global_directory.py --output-dir output
 
       - name: Build global issuer financial facts from SEC XBRL
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python src/build_global_financials.py --output-dir output --years 3
 
       - name: Calculate quantitative metrics and history
