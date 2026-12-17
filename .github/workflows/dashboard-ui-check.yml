@@ -91,6 +91,8 @@ jobs:
           node --check /tmp/dashboard.js
       - name: Test filing-based financial calculations
         run: python -m unittest discover -s tests -p 'test_fundamentals_calculations.py'
+      - name: Test SEC directory contact guard
+        run: python -m unittest discover -s tests -p 'test_global_directory.py'
       - name: Test split-payload rewrite against generated terminal HTML
         run: |
           python - <<'PY'
