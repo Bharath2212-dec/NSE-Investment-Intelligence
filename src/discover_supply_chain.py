@@ -149,10 +149,10 @@ def is_plausible_name(value):
         "discrimination at workplace", "policy and management processes",
     }
     blocked = ("supplier name", "customer name", "vendor name", "dealer name", "particulars", "description",
-               "total", "amount", "percentage", "share of", "not applicable", "not available",
+               "amount", "percentage", "share of", "not applicable", "not available",
                "confidential", "name of the", "relationship", "counterparty", "contact us",
                "queries", "feedback", "policy", "principle", "management process")
-    if normalized in generic_labels or any(x in low for x in blocked):
+    if normalized in generic_labels or any(re.search(r"\\b" + re.escape(x) + r"\\b", low) for x in blocked):
         return False
     if re.fullmatch(r"[\d\s.,%()/\-]+", value):
         return False
