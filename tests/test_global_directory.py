@@ -1,4 +1,10 @@
 import unittest
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
+from pathlib import Path
+import json
+
+from src import build_global_directory
 
 from src.build_global_directory import normalize
 
@@ -24,6 +30,16 @@ class SecDirectoryNormalizationTests(unittest.TestCase):
         self.assertEqual(len(frame), 2)
         self.assertEqual(set(frame["company_name"]), {"Apple Inc.", "Microsoft Corporation"})
         self.assertTrue(frame["exchange"].eq("").all())
+
+    def test_missing_contact_does_not_attempt_sec_requests(self):
+        with TemporaryDirectory() as tmp, patch.dict("os.environ", {"SEC_CONTACT": ""}):
+            with patch("src.build_global_directory.make_session") as make_session:
+                build_global_directory.build(tmp)
+                make_session.assert_called_once()
+            status = json.loads((Path(tmp) / "global_directory_status.json").read_text())
+            self.assertEqual(status["status"], "configuration_required")
+            self.assertEqual(status["records"], 0)
+            self.assertIn("SEC_CONTACT", status["source_errors"][0])
 
     def test_rejects_unusable_payload(self):
         with self.assertRaises(ValueError):

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,9 +22,10 @@ from urllib3.util.retry import Retry
 
 BASE = "https://data.sec.gov/api/xbrl/frames"
 SEC_ARCHIVE = "https://www.sec.gov/Archives/edgar/data"
-CONTACT = os.environ.get("SEC_CONTACT", "maintainer contact not configured")
+CONTACT = os.environ.get("SEC_CONTACT", "").strip()
+CONTACT_VALID = bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", CONTACT))
 HEADERS = {
-    "User-Agent": f"NSE-Investment-Intelligence research demo contact: {CONTACT}",
+    "User-Agent": f"NSE Investment Intelligence research contact {CONTACT}",
     "Accept": "application/json",
 }
 
@@ -120,9 +122,9 @@ def build(output_dir="output", years=3):
     client = session()
     records, source_errors, successful_frames = [], [], 0
 
-    if not issuers:
-        # Always publish schema-correct empty datasets when an upstream directory
-        # is unavailable. This is a valid degraded state, not a pipeline crash.
+    if not issuers or not CONTACT_VALID:
+        # Never send SEC requests with a placeholder or missing contact identity.
+        # Always publish schema-correct empty datasets in a clearly degraded state.
         columns = [
             "cik", "company_name", "ticker", "exchange", "metric", "value", "unit",
             "frame_year", "fiscal_year", "fiscal_period", "period_start", "period_end",
@@ -132,12 +134,12 @@ def build(output_dir="output", years=3):
         pd.DataFrame(columns=columns).to_csv(out / "global_financials.csv", index=False)
         (out / "global_financials.json").write_text("[]", encoding="utf-8")
         status = {
-            "status": "unavailable", "source": "US SEC XBRL Frames API",
+            "status": "configuration_required" if not CONTACT_VALID else "unavailable", "source": "US SEC XBRL Frames API",
             "generated_utc": checked, "records": 0, "companies_with_facts": 0,
             "issuers_in_scope": 0, "years_requested": target_years,
             "metrics": list(METRICS), "successful_frame_requests": 0,
-            "source_errors": [],
-            "coverage_note": "SEC issuer directory unavailable; no financial facts were generated. Empty datasets are intentional and must not be interpreted as zero financial values.",
+            "source_errors": ([] if CONTACT_VALID else ["SEC_CONTACT is missing or is not a valid contact email; configure the GitHub Actions secret SEC_CONTACT."]),
+            "coverage_note": "SEC issuer directory unavailable or SEC contact configuration missing; no financial facts were generated. Empty datasets are intentional and must not be interpreted as zero financial values.",
         }
     else:
         for metric, spec in METRICS.items():

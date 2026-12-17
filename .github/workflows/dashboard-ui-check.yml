@@ -11,13 +11,16 @@ on:
       - ".github/workflows/data_engine.yml"
       - "src/build_supply_chain.py"
       - "src/build_fundamentals.py"
+      - "src/build_global_directory.py"
+      - "src/build_global_financials.py"
       - "tests/test_fundamentals_calculations.py"
+      - "tests/test_global_directory.py"
       - "src/discover_supply_chain.py"
       - "src/quant_engine.py"
       - "src/process_nse_fo.py"
       - ".github/workflows/dashboard-ui-check.yml"
   push:
-    branches: ["feature/dashboard-ui-fixes"]
+    branches: ["feature/dashboard-ui-fixes", "fix/sec-contact-and-data-source-status"]
     paths:
       - "src/build_terminal.py"
       - ".github/workflows/dashboard-ui-check.yml"
@@ -88,6 +91,8 @@ jobs:
           node --check /tmp/dashboard.js
       - name: Test filing-based financial calculations
         run: python -m unittest discover -s tests -p 'test_fundamentals_calculations.py'
+      - name: Test SEC directory contact guard
+        run: python -m unittest discover -s tests -p 'test_global_directory.py'
       - name: Test split-payload rewrite against generated terminal HTML
         run: |
           python - <<'PY'
