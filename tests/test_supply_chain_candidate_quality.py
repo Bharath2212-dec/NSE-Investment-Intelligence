@@ -1,6 +1,7 @@
 import unittest
 
 from src.discover_supply_chain import classify_relationship_table, is_plausible_name, extract_named_relationship_mentions
+from src.build_supply_chain import is_verified_relationship
 
 
 class SupplyChainCandidateQualityTests(unittest.TestCase):
@@ -9,6 +10,23 @@ class SupplyChainCandidateQualityTests(unittest.TestCase):
             classify_relationship_table(["Supplier Name", "Material"]),
             ("supplier", 0),
         )
+
+    def test_buyer_is_separate_from_customer(self):
+        self.assertEqual(classify_relationship_table(["Buyer Name", "Annual Spend"]), ("buyer", 0))
+
+    def test_distributor_name_header(self):
+        self.assertEqual(classify_relationship_table(["Distributor Name", "Region"]), ("distributor", 0))
+
+    def test_verified_relationship_requires_page_level_evidence(self):
+        valid = {"disclosure_status": "verified", "source_url": "https://example.com/report.pdf",
+                 "source_page": "12", "evidence_excerpt": "Supplier name: ABC Components"}
+        self.assertTrue(is_verified_relationship(valid))
+        for field in ("source_url", "source_page", "evidence_excerpt"):
+            invalid = dict(valid)
+            invalid[field] = ""
+            self.assertFalse(is_verified_relationship(invalid))
+        candidate = dict(valid, disclosure_status="candidate_needs_review")
+        self.assertFalse(is_verified_relationship(candidate))
 
     def test_requires_explicit_customer_name_header(self):
         self.assertEqual(
