@@ -1,10 +1,25 @@
 import unittest
+import tempfile
+from pathlib import Path
+import pandas as pd
 
-from src.discover_supply_chain import classify_relationship_table, is_plausible_name, extract_named_relationship_mentions
+from src.discover_supply_chain import classify_relationship_table, is_plausible_name, extract_named_relationship_mentions, get_company_universe
 from src.build_supply_chain import is_verified_relationship
 
 
 class SupplyChainCandidateQualityTests(unittest.TestCase):
+    def test_company_universe_is_complete_equity_only_and_a_to_z(self):
+        with tempfile.TemporaryDirectory() as temp:
+            frame = pd.DataFrame([
+                {"symbol": "ZED", "security_name": "Zed Limited", "instrument_type": "CASH", "series": "EQ", "asset_class": "Equity"},
+                {"symbol": "ETF", "security_name": "Index ETF", "instrument_type": "CASH", "series": "EQ", "asset_class": "ETF"},
+                {"symbol": "ALP", "security_name": "Alpha Limited", "instrument_type": "CASH", "series": "EQ", "asset_class": "Equity"},
+                {"symbol": "FUT", "security_name": "Alpha Futures", "instrument_type": "FUTURE", "series": "EQ", "asset_class": "Equity"},
+            ])
+            frame.to_csv(Path(temp) / "market_universe.csv", index=False)
+            companies = get_company_universe(temp)
+            self.assertEqual([x["symbol"] for x in companies], ["ALP", "ZED"])
+
     def test_requires_explicit_supplier_name_header(self):
         self.assertEqual(
             classify_relationship_table(["Supplier Name", "Material"]),
