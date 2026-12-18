@@ -357,6 +357,14 @@ def write_csv(path, rows, columns):
 def run(output_dir):
     companies = get_company_universe(output_dir)
     cache = load_cache()
+    # Oldest / never-checked issuers are processed first. This prevents a
+    # repeatedly empty search result near the start of the alphabet from
+    # consuming every daily batch and starving later NSE companies.
+    companies.sort(key=lambda company: (
+        cache.get(clean(company.get("symbol")).upper(), {}).get("checked_at", ""),
+        clean(company.get("security_name")).casefold(),
+        clean(company.get("symbol")).upper(),
+    ))
     session = requests.Session()
     session.headers.update(HEADERS)
     nse_ready = bootstrap_nse_session(session)
