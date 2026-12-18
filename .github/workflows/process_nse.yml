@@ -34,6 +34,7 @@ jobs:
     name: 2 / Analysis Engine
     needs: data-engine
     uses: ./.github/workflows/analysis_engine.yml
+    secrets: inherit
     permissions:
       contents: read
       actions: write
