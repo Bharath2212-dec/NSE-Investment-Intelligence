@@ -13,7 +13,7 @@ A public, read-only NSE market research terminal built with Python, Pandas, GitH
 - **Technical analysis:** daily price history, moving averages, RSI, MACD, ADX, ATR, Bollinger measures, volatility and drawdown.
 - **F&O intelligence:** end-of-day futures positioning and options open-interest views when valid official NSE F&O files are available.
 - **Portfolio lab and alerts:** browser-side portfolio calculations and rule-based watch alerts; these do not place orders.
-- **Supply-chain intelligence:** issuer-report discovery, disclosure evidence and separately reviewed named relationships. Unreviewed candidates are not presented as confirmed counterparties.
+- **Supply-chain intelligence:** A–Z discovery across the full NSE listed-equity universe, official NSE annual-report/BRSR filing retrieval first, up to three report attachments per issuer refresh, page-linked table and narrative candidates, and a separate verified relationship register. Discovery is batched across scheduled runs to respect runtime limits; companies with no accessible public filing remain explicitly uncovered rather than being assigned guessed counterparties. A relationship is published as verified only when its review status, source URL, page number and evidence excerpt are present.
 - **Progressive loading:** large research datasets are split into on-demand JSON modules to keep the public Pages payload small.
 
 ## Data pipeline
@@ -48,7 +48,7 @@ These thresholds are research hypotheses, not validated predictive models. The s
 | ETFs / REITs / InvITs | Classification depends on the official security master and instrument descriptions |
 | F&O | Official EOD source only; if NSE archives are unavailable, the dashboard reports unavailable rather than inventing values |
 | Fundamentals / PE / valuation | Not yet a verified, populated fundamentals dataset; do not present blank or unavailable ratios as calculated |
-| Supply chain | Coverage is incomplete; discovered candidates need review; only separately reviewed rows count as named relationships |
+| Supply chain | Full NSE equity-universe queue; report retrieval and extraction are batched; named relationships remain incomplete until source evidence is found and reviewed |
 | Intraday / live streaming | Not implemented; no every-second market feed |
 | Trading / broker execution | Disabled; this is a read-only research project |
 
