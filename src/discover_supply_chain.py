@@ -187,16 +187,16 @@ def relation_type(text):
 def extract_named_relationship_mentions(page_text):
     """Extract cautious, unverified candidates from explicit named-entity sentences."""
     patterns = (
-        ("supplier", r"(?:key|major|principal|main)?\\s*(?:suppliers|vendors)\\s+(?:include|included|are|such as|namely)\\s+([^.;\\n]{3,220})"),
-        ("customer", r"(?:key|major|principal|main)?\\s*(?:customers|clients|buyers)\\s+(?:include|included|are|such as|namely)\\s+([^.;\\n]{3,220})"),
-        ("distributor", r"(?:key|major|authorised|authorized)?\\s*(?:distributors|dealers)\\s+(?:include|included|are|such as|namely)\\s+([^.;\\n]{3,220})"),
+        ("supplier", r"(?:key|major|principal|main)?\s*(?:suppliers|vendors)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("customer", r"(?:key|major|principal|main)?\s*(?:customers|clients|buyers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("distributor", r"(?:key|major|authorised|authorized)?\s*(?:distributors|dealers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
     )
     found = []
     for kind, pattern in patterns:
         for match in re.finditer(pattern, page_text or "", flags=re.I):
             phrase = match.group(1)
-            phrase = re.split(r"\\b(?:across|throughout|including|among others|as well as)\\b", phrase, maxsplit=1, flags=re.I)[0]
-            names = re.split(r",|;|\\band\\b", phrase, flags=re.I)
+            phrase = re.split(r"\b(?:across|throughout|including|among others|as well as)\b", phrase, maxsplit=1, flags=re.I)[0]
+            names = re.split(r",|;|\band\b", phrase, flags=re.I)
             for raw_name in names:
                 name = clean(raw_name).strip(" :-–—")
                 if not is_plausible_name(name):
