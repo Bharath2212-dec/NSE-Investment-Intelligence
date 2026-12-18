@@ -21,16 +21,19 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; NSEInvestmentIntelligence/1.0; public-disclosure-research)",
     "Accept": "text/html,application/pdf,*/*",
 }
-MAX_COMPANIES = 250
-# Bound network discovery per scheduled run; cached companies remain effectively free.
-MAX_REFRESH_PER_RUN = 20
-MAX_PDFS_PER_COMPANY = 1
-MAX_PDF_BYTES = 20 * 1024 * 1024
-EXTRACTOR_VERSION = 2
+MAX_REFRESH_PER_RUN = 50
+MAX_PDFS_PER_COMPANY = 2
+MAX_PDF_BYTES = 30 * 1024 * 1024
+EXTRACTOR_VERSION = 3
+NSE_HOME = "https://www.nseindia.com"
+NSE_ANNUAL_REPORT_API = "https://www.nseindia.com/api/annual-reports"
+NSE_BRSR_API = "https://www.nseindia.com/api/corporate-filings-business-sustainability-reports"
+NSE_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36", "Accept": "application/json, text/plain, */*", "Referer": "https://www.nseindia.com/companies-listing/corporate-filings-annual-reports", "Origin": "https://www.nseindia.com"}
 RELATION_WORDS = {
     "supplier": ("supplier", "suppliers", "vendor", "vendors", "raw material supplier"),
-    "customer": ("customer", "customers", "buyer", "buyers", "client", "clients"),
-    "distributor": ("dealer", "dealers", "distributor", "distributors", "retailer", "retailers"),
+    "customer": ("customer", "customers", "client", "clients"),
+    "buyer": ("buyer", "buyers", "purchaser", "purchasers"),
+    "distributor": ("dealer", "dealers", "distributor", "distributors", "retailer", "retailers", "reseller", "resellers"),
 }
 
 def clean(value):
@@ -54,7 +57,7 @@ def get_company_universe(output_dir):
     frame = pd.read_csv(universe_path, low_memory=False).fillna("")
     frame = frame[
         frame.get("instrument_type", pd.Series("", index=frame.index)).astype(str).str.upper().eq("CASH")
-        & frame.get("series", pd.Series("", index=frame.index)).astype(str).str.upper().eq("EQ")
+        & frame.get("series", pd.Series("", index=frame.index)).astype(str).str.upper().isin({"EQ", "SM", "ST", "BE", "BZ", "E1", "E2"})
     ].copy()
     frame = frame.drop_duplicates("symbol", keep="first")
     metric_path = Path(output_dir) / "quantitative_stock_metrics.csv"
@@ -64,7 +67,10 @@ def get_company_universe(output_dir):
             frame = frame.merge(metrics[["symbol", "median_turnover_20d"]], on="symbol", how="left")
             frame["median_turnover_20d"] = pd.to_numeric(frame["median_turnover_20d"], errors="coerce").fillna(0)
             frame = frame.sort_values("median_turnover_20d", ascending=False)
-    return frame.head(MAX_COMPANIES)[["symbol", "security_name"]].to_dict("records")
+    frame["symbol"] = frame["symbol"].astype(str).str.strip().str.upper()
+    frame["security_name"] = frame["security_name"].astype(str).str.strip()
+    frame = frame[frame["symbol"].ne("") & frame["symbol"].ne("NAN")]
+    return frame.sort_values(["security_name", "symbol"])[["symbol", "security_name"]].to_dict("records")
 
 def unwrap_url(href):
     href = unquote(href or "")
@@ -74,6 +80,70 @@ def unwrap_url(href):
         if target:
             return target[0]
     return href
+
+def bootstrap_nse_session(session):
+    try:
+        response = session.get(NSE_HOME, headers=NSE_HEADERS, timeout=15)
+        response.raise_for_status()
+        session.headers.update(NSE_HEADERS)
+        return True
+    except requests.RequestException as exc:
+        print("NSE filing session unavailable:", clean(exc)[:140])
+        return False
+
+def _records_from_payload(payload):
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict):
+        for key in ("data", "records", "result", "results", "rows"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return value
+            if isinstance(value, dict):
+                nested = _records_from_payload(value)
+                if nested:
+                    return nested
+    return []
+
+def nse_filing_documents(session, symbol, company_name):
+    """Retrieve annual-report and BRSR attachments from official NSE filing APIs."""
+    documents = []
+    endpoints = (("annual_report", NSE_ANNUAL_REPORT_API, {"index": "equities", "symbol": symbol}),
+                 ("brsr", NSE_BRSR_API, {"index": "equities", "symbol": symbol}))
+    for source_type, endpoint, params in endpoints:
+        try:
+            response = session.get(endpoint, params=params, headers=NSE_HEADERS, timeout=8)
+            if not response.ok:
+                print(f"NSE {source_type} {symbol}: HTTP {response.status_code}")
+                continue
+            payload = response.json()
+            for item in _records_from_payload(payload):
+                if not isinstance(item, dict):
+                    continue
+                url = ""
+                for key in ("fileName", "file_name", "attachment", "attachmentUrl", "attachment_url", "url", "fileUrl", "file_url", "documentUrl"):
+                    value = item.get(key)
+                    if isinstance(value, str) and value.strip().startswith(("http://", "https://", "/")):
+                        url = value.strip()
+                        break
+                if not url:
+                    continue
+                if url.startswith("/"):
+                    url = "https://nsearchives.nseindia.com" + url
+                title = clean(item.get("companyName") or item.get("title") or item.get("fileName") or f"{company_name} {source_type}")
+                fy1 = clean(item.get("fromYr") or item.get("fromYear") or item.get("from_year"))
+                fy2 = clean(item.get("toYr") or item.get("toYear") or item.get("to_year"))
+                documents.append({"url": url, "title": title, "host": urlparse(url).netloc.lower(),
+                                  "source_type": source_type, "fiscal_year": f"{fy1}-{fy2}" if fy1 or fy2 else ""})
+        except (requests.RequestException, ValueError) as exc:
+            print(f"NSE {source_type} {symbol}: {clean(exc)[:120]}")
+    unique, seen = [], set()
+    for doc in documents:
+        if doc["url"] not in seen:
+            seen.add(doc["url"])
+            unique.append(doc)
+    unique.sort(key=lambda x: (x.get("fiscal_year", ""), x.get("source_type", "")), reverse=True)
+    return unique[:MAX_PDFS_PER_COMPANY]
 
 def search_documents(session, symbol, company_name):
     query = f'"{company_name}" {symbol} annual report BRSR sustainability report filetype:pdf'
@@ -114,6 +184,36 @@ def relation_type(text):
         if any(w in low for w in words):
             return kind
     return ""
+
+def extract_named_relationship_mentions(page_text):
+    """Extract cautious, unverified candidates from explicit named-entity sentences."""
+    patterns = (
+        ("supplier", r"(?:key|major|principal|main)?\s*(?:suppliers|vendors)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("customer", r"(?:key|major|principal|main)?\s*(?:customers|clients)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("buyer", r"(?:key|major|principal|main)?\s*(?:buyers|purchasers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("distributor", r"(?:key|major|authorised|authorized)?\s*(?:distributors|dealers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+    )
+    found = []
+    for kind, pattern in patterns:
+        for match in re.finditer(pattern, page_text or "", flags=re.I):
+            phrase = match.group(1)
+            phrase = re.split(r"\b(?:across|throughout|including|among others|as well as)\b", phrase, maxsplit=1, flags=re.I)[0]
+            names = re.split(r",|;|\band\b", phrase, flags=re.I)
+            for raw_name in names:
+                name = clean(raw_name).strip(" :-–—")
+                if not is_plausible_name(name):
+                    continue
+                words = name.split()
+                if len(words) > 8 or not any(w[:1].isupper() for w in words):
+                    continue
+                found.append((kind, name, clean(match.group(0))[:500]))
+    unique, seen = [], set()
+    for item in found:
+        key = (item[0], item[1].casefold())
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
 
 def classify_relationship_table(header):
     """Return a relationship type and counterparty-name column only for explicit headers."""
@@ -165,7 +265,7 @@ def extract_pdf(symbol, company_name, doc, session):
     records = []
     evidence = []
     try:
-        response = session.get(doc["url"], timeout=20, stream=True)
+        response = session.get(doc["url"], timeout=12, stream=True)
         response.raise_for_status()
         content_type = response.headers.get("content-type", "").lower()
         raw = response.raw.read(MAX_PDF_BYTES + 1, decode_content=True)
@@ -195,6 +295,19 @@ def extract_pdf(symbol, company_name, doc, session):
                     "page_number": page_index + 1, "evidence_type": "keyword_context",
                     "relationship_type_hint": kind or "value_chain",
                     "evidence_excerpt": excerpt[:900], "review_status": "context_only_not_a_relationship"
+                })
+            # Narrative disclosures are candidates only; retain the exact sentence as evidence.
+            for mention_kind, mention_name, mention_excerpt in extract_named_relationship_mentions(text):
+                if mention_name.lower() == company_name.lower():
+                    continue
+                records.append({
+                    "company_symbol": symbol, "company_name": company_name,
+                    "counterparty": mention_name, "relationship_type": mention_kind,
+                    "segment": "", "product_or_service": "", "geography": "",
+                    "value": "", "value_currency": "", "share_pct": "", "fiscal_year": "",
+                    "source_url": doc["url"], "source_title": doc["title"],
+                    "source_page": page_index + 1, "evidence_excerpt": mention_excerpt,
+                    "confidence": "low_candidate", "disclosure_status": "candidate_needs_review"
                 })
             # Only propose names from tables whose page context and column headers identify a relationship.
             try:
@@ -246,6 +359,9 @@ def run(output_dir):
     cache = load_cache()
     session = requests.Session()
     session.headers.update(HEADERS)
+    nse_ready = bootstrap_nse_session(session)
+    if nse_ready:
+        print("Official NSE corporate-filings endpoints enabled.")
     all_sources, all_candidates, all_evidence = [], [], []
     now = datetime.now(timezone.utc)
     refreshed = 0
@@ -273,8 +389,8 @@ def run(output_dir):
                 all_evidence.extend(cached.get("evidence", []))
                 for doc in docs:
                     all_sources.append({
-                        "company_symbol": symbol, "source_type": "discovered_annual_report_or_BRSR",
-                        "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": "",
+                        "company_symbol": symbol, "source_type": doc.get("source_type", "discovered_annual_report_or_BRSR"),
+                        "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": doc.get("fiscal_year", ""),
                         "source_status": "cached_extraction"
                     })
                 if index % 25 == 0:
@@ -297,6 +413,8 @@ def run(output_dir):
                         "source_status": "stale_cache_candidates_suppressed" if cache_version != EXTRACTOR_VERSION else "stale_cached_not_refreshed"
                     })
                 continue
+            if not docs and nse_ready:
+                docs = nse_filing_documents(session, symbol, name)
             if not docs:
                 try:
                     docs = search_documents(session, symbol, name)
@@ -308,8 +426,8 @@ def run(output_dir):
         company_candidates, company_evidence = [], []
         for doc in docs[:MAX_PDFS_PER_COMPANY]:
             source = {
-                "company_symbol": symbol, "source_type": "discovered_annual_report_or_BRSR",
-                "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": "",
+                "company_symbol": symbol, "source_type": doc.get("source_type", "discovered_annual_report_or_BRSR"),
+                "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": doc.get("fiscal_year", ""),
                 "source_status": "discovered_not_yet_verified"
             }
             all_sources.append(source)
@@ -341,7 +459,9 @@ def run(output_dir):
         "documents_discovered": len(all_sources), "candidate_relationships": len(all_candidates),
         "evidence_pages": len(all_evidence), "discovery_cache_symbols": len(cache),
         "generated_at_utc": now.isoformat(),
-        "method_note": "Search results and PDF table extraction are discovery aids. Candidate counterparties are unverified until checked against the cited page; no candidate is treated as a confirmed supplier or customer."
+        "universe_method": "All distinct active NSE cash-market company symbols in eligible equity series are included, ordered A-Z; ETFs and derivatives are excluded from issuer-company coverage.",
+        "source_method": "Official NSE annual-report and BRSR filing APIs are attempted first using an NSE session; public web discovery is a fallback only.",
+        "method_note": "The discovery queue covers the full NSE company universe in batches. Annual reports and BRSR documents are extracted into evidence-linked candidates. A candidate is not a verified relationship until its cited disclosure is reviewed; aggregate concentration metrics are not converted into invented counterparty names."
     }
     Path(output_dir).mkdir(parents=True, exist_ok=True)
     (Path(output_dir) / "supply_chain_discovery_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
