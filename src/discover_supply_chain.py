@@ -31,8 +31,9 @@ NSE_BRSR_API = "https://www.nseindia.com/api/corporate-filings-business-sustaina
 NSE_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36", "Accept": "application/json, text/plain, */*", "Referer": "https://www.nseindia.com/companies-listing/corporate-filings-annual-reports", "Origin": "https://www.nseindia.com"}
 RELATION_WORDS = {
     "supplier": ("supplier", "suppliers", "vendor", "vendors", "raw material supplier"),
-    "customer": ("customer", "customers", "buyer", "buyers", "client", "clients"),
-    "distributor": ("dealer", "dealers", "distributor", "distributors", "retailer", "retailers"),
+    "customer": ("customer", "customers", "client", "clients"),
+    "buyer": ("buyer", "buyers", "purchaser", "purchasers"),
+    "distributor": ("dealer", "dealers", "distributor", "distributors", "retailer", "retailers", "reseller", "resellers"),
 }
 
 def clean(value):
@@ -188,7 +189,8 @@ def extract_named_relationship_mentions(page_text):
     """Extract cautious, unverified candidates from explicit named-entity sentences."""
     patterns = (
         ("supplier", r"(?:key|major|principal|main)?\s*(?:suppliers|vendors)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
-        ("customer", r"(?:key|major|principal|main)?\s*(?:customers|clients|buyers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("customer", r"(?:key|major|principal|main)?\s*(?:customers|clients)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("buyer", r"(?:key|major|principal|main)?\s*(?:buyers|purchasers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
         ("distributor", r"(?:key|major|authorised|authorized)?\s*(?:distributors|dealers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
     )
     found = []
