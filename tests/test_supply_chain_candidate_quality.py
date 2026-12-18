@@ -1,6 +1,6 @@
 import unittest
 
-from src.discover_supply_chain import classify_relationship_table, is_plausible_name
+from src.discover_supply_chain import classify_relationship_table, is_plausible_name, extract_named_relationship_mentions
 
 
 class SupplyChainCandidateQualityTests(unittest.TestCase):
@@ -36,6 +36,15 @@ class SupplyChainCandidateQualityTests(unittest.TestCase):
         ):
             with self.subTest(label=label):
                 self.assertFalse(is_plausible_name(label))
+
+    def test_extracts_named_relationship_mentions_as_candidates(self):
+        text = "Our key suppliers include Tata Steel Limited, ABC Components Pvt Ltd and Reliance Industries Limited."
+        found = extract_named_relationship_mentions(text)
+        self.assertEqual([x[1] for x in found], ["Tata Steel Limited", "ABC Components Pvt Ltd", "Reliance Industries Limited"])
+        self.assertTrue(all(x[0] == "supplier" for x in found))
+
+    def test_ignores_generic_supplier_language_without_named_entities(self):
+        self.assertEqual(extract_named_relationship_mentions("Our suppliers include various domestic vendors."), [])
 
     def test_accepts_named_business_counterparties(self):
         for name in ("Tata Steel Limited", "Hindustan Unilever Limited", "ABC Components Pvt Ltd"):
