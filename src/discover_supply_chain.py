@@ -57,6 +57,7 @@ def get_company_universe(output_dir):
     frame = pd.read_csv(universe_path, low_memory=False).fillna("")
     frame = frame[
         frame.get("instrument_type", pd.Series("", index=frame.index)).astype(str).str.upper().eq("CASH")
+        & frame.get("asset_class", pd.Series("Equity", index=frame.index)).astype(str).str.upper().eq("EQUITY")
         & frame.get("series", pd.Series("", index=frame.index)).astype(str).str.upper().isin({"EQ", "SM", "ST", "BE", "BZ", "E1", "E2"})
     ].copy()
     frame = frame.drop_duplicates("symbol", keep="first")
