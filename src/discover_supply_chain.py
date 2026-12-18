@@ -184,6 +184,35 @@ def relation_type(text):
             return kind
     return ""
 
+def extract_named_relationship_mentions(page_text):
+    """Extract cautious, unverified candidates from explicit named-entity sentences."""
+    patterns = (
+        ("supplier", r"(?:key|major|principal|main)?\\s*(?:suppliers|vendors)\\s+(?:include|included|are|such as|namely)\\s+([^.;\\n]{3,220})"),
+        ("customer", r"(?:key|major|principal|main)?\\s*(?:customers|clients|buyers)\\s+(?:include|included|are|such as|namely)\\s+([^.;\\n]{3,220})"),
+        ("distributor", r"(?:key|major|authorised|authorized)?\\s*(?:distributors|dealers)\\s+(?:include|included|are|such as|namely)\\s+([^.;\\n]{3,220})"),
+    )
+    found = []
+    for kind, pattern in patterns:
+        for match in re.finditer(pattern, page_text or "", flags=re.I):
+            phrase = match.group(1)
+            phrase = re.split(r"\\b(?:across|throughout|including|among others|as well as)\\b", phrase, maxsplit=1, flags=re.I)[0]
+            names = re.split(r",|;|\\band\\b", phrase, flags=re.I)
+            for raw_name in names:
+                name = clean(raw_name).strip(" :-–—")
+                if not is_plausible_name(name):
+                    continue
+                words = name.split()
+                if len(words) > 8 or not any(w[:1].isupper() for w in words):
+                    continue
+                found.append((kind, name, clean(match.group(0))[:500]))
+    unique, seen = [], set()
+    for item in found:
+        key = (item[0], item[1].casefold())
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
+
 def classify_relationship_table(header):
     """Return a relationship type and counterparty-name column only for explicit headers."""
     cleaned = [clean(cell).lower() for cell in header]
@@ -264,6 +293,19 @@ def extract_pdf(symbol, company_name, doc, session):
                     "page_number": page_index + 1, "evidence_type": "keyword_context",
                     "relationship_type_hint": kind or "value_chain",
                     "evidence_excerpt": excerpt[:900], "review_status": "context_only_not_a_relationship"
+                })
+            # Narrative disclosures are candidates only; retain the exact sentence as evidence.
+            for mention_kind, mention_name, mention_excerpt in extract_named_relationship_mentions(text):
+                if mention_name.lower() == company_name.lower():
+                    continue
+                records.append({
+                    "company_symbol": symbol, "company_name": company_name,
+                    "counterparty": mention_name, "relationship_type": mention_kind,
+                    "segment": "", "product_or_service": "", "geography": "",
+                    "value": "", "value_currency": "", "share_pct": "", "fiscal_year": "",
+                    "source_url": doc["url"], "source_title": doc["title"],
+                    "source_page": page_index + 1, "evidence_excerpt": mention_excerpt,
+                    "confidence": "low_candidate", "disclosure_status": "candidate_needs_review"
                 })
             # Only propose names from tables whose page context and column headers identify a relationship.
             try:
