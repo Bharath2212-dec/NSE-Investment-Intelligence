@@ -48,6 +48,14 @@ def collect_source_metadata(sources):
         records.append({"company_symbol":row.get("company_symbol",""),"source_type":row.get("source_type",""),"source_url":url,"source_title":title,"fiscal_year":row.get("fiscal_year",""),"source_status":status})
     return records
 
+def is_verified_relationship(row):
+    """Only publish reviewed relationships with traceable page-level evidence."""
+    status = str(row.get("disclosure_status", "")).strip().lower()
+    url = str(row.get("source_url", "")).strip()
+    excerpt = str(row.get("evidence_excerpt", "")).strip()
+    page = str(row.get("source_page", "")).strip()
+    return status in {"verified", "verified_disclosed", "manually_verified", "reviewed_verified"} and url.startswith(("https://", "http://")) and bool(excerpt) and page.isdigit()
+
 def build(output_dir):
     out=Path(output_dir); out.mkdir(parents=True,exist_ok=True)
     BASE.mkdir(parents=True,exist_ok=True)
@@ -68,6 +76,7 @@ def build(output_dir):
         rel["relationship_type"]=rel["relationship_type"].astype(str).str.lower()
         rel=rel[rel["relationship_type"].isin(["supplier","customer","buyer","distributor","logistics","technology","other"])]
         rel=rel[rel["counterparty"].astype(str).str.strip().ne("")]
+        rel=rel[rel.apply(is_verified_relationship, axis=1)]
     rel_records=rel.replace({float("nan"):None}).to_dict("records")
     metric_records=metrics.replace({float("nan"):None}).to_dict("records")
     source_records=collect_source_metadata(sources)
