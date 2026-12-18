@@ -53,8 +53,13 @@ def is_verified_relationship(row):
     status = str(row.get("disclosure_status", "")).strip().lower()
     url = str(row.get("source_url", "")).strip()
     excerpt = str(row.get("evidence_excerpt", "")).strip()
-    page = str(row.get("source_page", "")).strip()
-    return status in {"verified", "verified_disclosed", "manually_verified", "reviewed_verified"} and url.startswith(("https://", "http://")) and bool(excerpt) and page.isdigit()
+    page = row.get("source_page", "")
+    try:
+        page_number = float(page)
+        valid_page = page_number >= 1 and page_number.is_integer()
+    except (TypeError, ValueError):
+        valid_page = False
+    return status in {"verified", "verified_disclosed", "manually_verified", "reviewed_verified"} and url.startswith(("https://", "http://")) and bool(excerpt) and valid_page
 
 def build(output_dir):
     out=Path(output_dir); out.mkdir(parents=True,exist_ok=True)
