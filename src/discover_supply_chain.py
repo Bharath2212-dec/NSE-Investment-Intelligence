@@ -188,7 +188,8 @@ def search_documents(session, symbol, company_name):
             response = session.get(endpoint, params=params, timeout=12,
                                    headers={"Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"})
             response.raise_for_status()
-            soup = BeautifulSoup(response.content, "html.parser")
+            # RSS uses XML semantics: an HTML parser treats <link> as a void tag and drops its URL text.
+            soup = BeautifulSoup(response.content, "html.parser" if provider == "duckduckgo" else "xml")
             if provider == "duckduckgo":
                 for link in soup.select("a.result__a"):
                     add_result(link.get("href", ""), link.get_text(" ", strip=True))
