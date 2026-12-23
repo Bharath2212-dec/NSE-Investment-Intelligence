@@ -2,6 +2,7 @@ import argparse
 import json
 import re
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -22,9 +23,9 @@ HEADERS = {
     "Accept": "text/html,application/pdf,*/*",
 }
 MAX_REFRESH_PER_RUN = 50
-MAX_PDFS_PER_COMPANY = 2
+MAX_PDFS_PER_COMPANY = 3
 MAX_PDF_BYTES = 30 * 1024 * 1024
-EXTRACTOR_VERSION = 3
+EXTRACTOR_VERSION = 4
 NSE_HOME = "https://www.nseindia.com"
 NSE_ANNUAL_REPORT_API = "https://www.nseindia.com/api/annual-reports"
 NSE_BRSR_API = "https://www.nseindia.com/api/corporate-filings-business-sustainability-reports"
@@ -147,32 +148,81 @@ def nse_filing_documents(session, symbol, company_name):
     return unique[:MAX_PDFS_PER_COMPANY]
 
 def search_documents(session, symbol, company_name):
-    query = f'"{company_name}" {symbol} annual report BRSR sustainability report filetype:pdf'
-    url = "https://html.duckduckgo.com/html/"
-    response = session.get(url, params={"q": query}, timeout=10)
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, "html.parser")
+    """Search multiple public web indexes for issuer-hosted annual reports and BRSR PDFs.
+
+    Search results are discovery leads only. A document is accepted only after
+    its URL is fetched and parsed as a PDF; relationship candidates still need
+    page-level evidence and human review.
+    """
+    query = f'"{company_name}" "{symbol}" annual report OR BRSR OR sustainability report filetype:pdf'
     found = []
-    for link in soup.select("a.result__a"):
-        href = unwrap_url(link.get("href", ""))
-        title = clean(link.get_text(" ", strip=True))
-        if not href.startswith("http"):
-            continue
-        host = urlparse(href).netloc.lower()
-        path = urlparse(href).path.lower()
-        # Exclude search/social/market-data aggregators; prioritize issuer, NSE and BSE-hosted documents.
-        if any(x in host for x in ("duckduckgo.", "google.", "facebook.", "linkedin.", "moneycontrol.", "screener.", "trendlyne.")):
-            continue
-        if not (path.endswith(".pdf") or any(k in (path + " " + title.lower()) for k in ("annual", "brsr", "sustainability", "investor", "integrated-report"))):
-            continue
-        found.append({"url": href, "title": title, "host": host})
-    # Prefer direct PDF links and official exchange/company-hosted URLs.
+
+    def add_result(href, title):
+        href = unwrap_url(href)
+        if not href.startswith(("http://", "https://")):
+            return
+        parsed = urlparse(href)
+        host = parsed.netloc.lower()
+        path = parsed.path.lower()
+        if any(x in host for x in (
+            "duckduckgo.", "google.", "facebook.", "linkedin.",
+            "moneycontrol.", "screener.", "trendlyne.", "bing.com",
+            "yahoo.com"
+        )):
+            return
+        if not (path.endswith(".pdf") or any(k in (path + " " + title.lower()) for k in (
+            "annual", "brsr", "sustainability", "investor", "integrated-report",
+            "business-responsibility"
+        ))):
+            return
+        found.append({"url": href, "title": clean(title) or f"{company_name} disclosure", "host": host})
+
+    # DuckDuckGo HTML results.
+    providers = [
+        ("duckduckgo", "https://html.duckduckgo.com/html/", {"q": query}),
+        # Bing RSS is a lightweight public search endpoint and has a different
+        # failure mode from DDG's HTML challenge pages.
+        ("bing_rss", "https://www.bing.com/search", {"q": query, "format": "rss"}),
+    ]
+    for provider, endpoint, params in providers:
+        try:
+            response = session.get(endpoint, params=params, timeout=12,
+                                   headers={"Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"})
+            response.raise_for_status()
+            if provider == "duckduckgo":
+                soup = BeautifulSoup(response.content, "html.parser")
+                for link in soup.select("a.result__a"):
+                    add_result(link.get("href", ""), link.get_text(" ", strip=True))
+            else:
+                # Use Python's standard-library XML parser: it is always present
+                # on GitHub runners, unlike BeautifulSoup's optional lxml/xml parser.
+                root = ET.fromstring(response.content)
+                local_name = lambda tag: tag.rsplit("}", 1)[-1].lower()
+                for item in root.iter():
+                    if local_name(item.tag) not in {"item", "entry"}:
+                        continue
+                    title = next((node for node in item if local_name(node.tag) == "title"), None)
+                    link = next((node for node in item if local_name(node.tag) == "link"), None)
+                    href = ""
+                    if link is not None:
+                        href = (link.text or "").strip() or link.attrib.get("href", "")
+                    if href:
+                        add_result(href, "".join(title.itertext()).strip() if title is not None else "")
+            print(f"Supply-chain search {provider} {symbol}: {len(found)} total leads")
+        except Exception as exc:
+            print(f"Supply-chain search {provider} {symbol} unavailable: {clean(exc)[:120]}")
+
+    # Prefer direct PDFs and official issuer/exchange/regulator hosts.
+    official_markers = (
+        ".com", ".co.in", ".in", "nseindia.com", "bseindia.com",
+        "annualreports.com", "sebi.gov.in"
+    )
     found.sort(key=lambda x: (
         0 if urlparse(x["url"]).path.lower().endswith(".pdf") else 1,
-        0 if any(k in x["host"] for k in ("nseindia.com", "bseindia.com")) else 1,
+        0 if any(k in x["host"] for k in ("nseindia.com", "bseindia.com", "sebi.gov.in")) else 1,
+        0 if any(k in x["host"] for k in official_markers) else 1,
     ))
-    unique = []
-    seen = set()
+    unique, seen = [], set()
     for item in found:
         if item["url"] not in seen:
             seen.add(item["url"])
@@ -469,7 +519,7 @@ def run(output_dir):
         "evidence_pages": len(all_evidence), "discovery_cache_symbols": len(cache),
         "generated_at_utc": now.isoformat(),
         "universe_method": "All distinct active NSE cash-market company symbols in eligible equity series are included, ordered A-Z; ETFs and derivatives are excluded from issuer-company coverage.",
-        "source_method": "Official NSE annual-report and BRSR filing APIs are attempted first using an NSE session; public web discovery is a fallback only.",
+        "source_method": "Official NSE annual-report and BRSR filing APIs are attempted first; DuckDuckGo HTML and Bing RSS are independent public search fallbacks. Retrieved PDFs are parsed and every candidate retains page-level evidence.",
         "method_note": "The discovery queue covers the full NSE company universe in batches. Annual reports and BRSR documents are extracted into evidence-linked candidates. A candidate is not a verified relationship until its cited disclosure is reviewed; aggregate concentration metrics are not converted into invented counterparty names."
     }
     Path(output_dir).mkdir(parents=True, exist_ok=True)
