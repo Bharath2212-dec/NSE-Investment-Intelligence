@@ -88,6 +88,8 @@ jobs:
           node --check /tmp/dashboard.js
       - name: Test supply-chain discovery and evidence verification
         run: python -m unittest discover -s tests -p 'test_supply_chain_candidate_quality.py'
+      - name: Test multi-provider supply-chain search fallback
+        run: python -m unittest discover -s tests -p 'test_supply_chain_search_fallback.py'
       - name: Test filing-based financial calculations
         run: python -m unittest discover -s tests -p 'test_fundamentals_calculations.py'
       - name: Test split-payload rewrite against generated terminal HTML
