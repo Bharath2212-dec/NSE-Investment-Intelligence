@@ -2,6 +2,7 @@ import argparse
 import json
 import re
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -188,22 +189,25 @@ def search_documents(session, symbol, company_name):
             response = session.get(endpoint, params=params, timeout=12,
                                    headers={"Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"})
             response.raise_for_status()
-            # RSS uses XML semantics: an HTML parser treats <link> as a void tag and drops its URL text.
-            soup = BeautifulSoup(response.content, "html.parser" if provider == "duckduckgo" else "xml")
             if provider == "duckduckgo":
+                soup = BeautifulSoup(response.content, "html.parser")
                 for link in soup.select("a.result__a"):
                     add_result(link.get("href", ""), link.get_text(" ", strip=True))
             else:
-                for item in soup.find_all("item"):
-                    link = item.find("link")
-                    title = item.find("title")
-                    if link:
-                        add_result(link.get_text(strip=True), title.get_text(" ", strip=True) if title else "")
-                # Some gateways return Atom-like entries rather than RSS items.
-                if not found:
-                    for link in soup.find_all("link"):
-                        href = link.get("href") or link.get_text(strip=True)
-                        add_result(href, link.get("title", ""))
+                # Use Python's standard-library XML parser: it is always present
+                # on GitHub runners, unlike BeautifulSoup's optional lxml/xml parser.
+                root = ET.fromstring(response.content)
+                local_name = lambda tag: tag.rsplit("}", 1)[-1].lower()
+                for item in root.iter():
+                    if local_name(item.tag) not in {"item", "entry"}:
+                        continue
+                    title = next((node for node in item if local_name(node.tag) == "title"), None)
+                    link = next((node for node in item if local_name(node.tag) == "link"), None)
+                    href = ""
+                    if link is not None:
+                        href = (link.text or "").strip() or link.attrib.get("href", "")
+                    if href:
+                        add_result(href, "".join(title.itertext()).strip() if title is not None else "")
             print(f"Supply-chain search {provider} {symbol}: {len(found)} total leads")
         except Exception as exc:
             print(f"Supply-chain search {provider} {symbol} unavailable: {clean(exc)[:120]}")
