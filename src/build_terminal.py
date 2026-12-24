@@ -236,6 +236,43 @@ th{background:#12263c;color:#9bc4e2}td{color:#c3d0dc}
 @media(max-width:600px){.committee-verdict,.committee-agents,.committee-gates{grid-template-columns:1fr}.committee-controls{width:100%}.committee-controls select{width:100%}}
 @media(max-width:950px){.ai-layout{grid-template-columns:1fr}.ai-side{grid-template-columns:repeat(2,minmax(0,1fr))}.app-shell{grid-template-columns:205px minmax(0,1fr)}}
 @media(max-width:700px){.topbar{padding:10px 12px}.app-shell{grid-template-columns:1fr}.sidebar{position:relative;top:auto;height:auto;min-height:0;display:flex;flex-direction:row;overflow-x:auto;padding:7px}.side-label{display:none}.side-link{white-space:nowrap;flex:0 0 auto;width:auto}.wrap{padding:14px 11px 26px}.ai-hero{align-items:flex-start;flex-direction:column;padding:16px}.ai-hero h1{font-size:23px}.ai-layout{grid-template-columns:1fr}.ai-side{grid-template-columns:1fr}.ai-input-wrap{grid-template-columns:1fr}.ai-input-wrap button{min-height:42px}.ai-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* FOUR-WORKSPACE INVESTMENT TERMINAL — unified visual pass */
+:root{--inv-cyan:#55d8ee;--inv-violet:#9a83ff;--inv-green:#43ddb0;--inv-border:rgba(125,170,220,.19);--inv-panel:rgba(12,25,44,.92)}
+body{background:radial-gradient(ellipse at 8% 0%,rgba(31,120,174,.19),transparent 34%),radial-gradient(ellipse at 94% 8%,rgba(111,73,202,.15),transparent 32%),linear-gradient(145deg,#050a14 0%,#08152a 52%,#050a14 100%)}
+.topbar{border-bottom:1px solid rgba(85,216,238,.2);box-shadow:0 10px 34px rgba(0,0,0,.3)}
+.brand-mark{background:linear-gradient(135deg,#1aa6c9,#485bd7 68%,#8760d9);box-shadow:0 0 25px rgba(65,151,226,.32)}
+.global-search{border-color:rgba(93,178,220,.28);box-shadow:0 8px 26px rgba(0,0,0,.15)}
+.global-search button,.text-action,.ai-input-wrap button{background:linear-gradient(120deg,#137ca8,#4658bd 72%,#7354bd);border:1px solid rgba(141,203,255,.18);box-shadow:0 5px 18px rgba(31,105,179,.2)}
+.market-ribbon{background:rgba(5,13,26,.9);border-bottom-color:rgba(103,167,215,.16)}
+.app-shell{grid-template-columns:206px minmax(0,1fr)}
+.sidebar{background:linear-gradient(180deg,rgba(8,19,36,.98),rgba(5,13,26,.98));border-right:1px solid var(--inv-border);padding:16px 11px}
+.side-label{font-weight:800;color:#6684a6;letter-spacing:1.9px}
+.side-link{border:1px solid transparent;min-height:39px}
+.side-link.active{background:linear-gradient(105deg,rgba(32,132,180,.25),rgba(99,78,184,.16));border-color:rgba(92,190,230,.26);box-shadow:inset 2px 0 var(--inv-cyan),0 7px 20px rgba(0,0,0,.15)}
+.side-link.ai-nav{border-color:rgba(143,117,255,.3);background:linear-gradient(100deg,rgba(73,63,147,.19),rgba(24,55,86,.18))}
+.wrap{max-width:2000px;padding:clamp(14px,2vw,28px) clamp(12px,2vw,30px) 44px}
+.tab.active{animation:workspaceEnter .26s ease-out both}
+@keyframes workspaceEnter{from{opacity:.72;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.panel,.terminal-panel,.state-card,.card{border-color:var(--inv-border);box-shadow:0 12px 32px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.035)}
+.panel:hover,.terminal-panel:hover,.card:hover{border-color:rgba(85,216,238,.28)}
+.panel b,.terminal-panel h3{letter-spacing:.1px}
+.overview-head h1,.ai-hero h1{letter-spacing:-1px}
+.overview-head h1{font-size:clamp(22px,2vw,30px)}
+.eyebrow{color:#69cfe8}
+.snapshot-chip{border-color:rgba(85,216,238,.25);box-shadow:0 0 25px rgba(50,145,207,.08)}
+.tablebox{border-color:rgba(125,170,220,.16)}
+tbody tr:focus-within,tbody tr:hover{background:rgba(61,155,201,.1)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--inv-cyan);outline-offset:2px}
+.chart,.overview-chart{min-width:0}
+#marketMap,#signalMix,#pricechart,#companyChart,#companyDrawdown{border-radius:9px}
+.ai-hero{border:1px solid rgba(135,119,240,.22);border-radius:15px;background:radial-gradient(ellipse at 85% 0%,rgba(103,76,191,.2),transparent 40%),linear-gradient(125deg,rgba(16,31,56,.95),rgba(10,19,37,.95));padding:22px;margin-bottom:12px}
+.ai-state{border:1px solid rgba(145,122,255,.28);border-radius:12px;background:rgba(21,26,58,.45)}
+.committee-panel{border-color:rgba(145,122,255,.24)}
+.history-stat,.metric{border-color:rgba(125,170,220,.16)}
+@media(max-width:700px){.app-shell{grid-template-columns:minmax(0,1fr)}.sidebar{position:relative;top:auto;height:auto;min-height:0;display:flex;flex-direction:row;align-items:center;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;padding:8px;gap:6px}.side-label{display:none}.side-link{flex:0 0 auto;white-space:nowrap;padding:9px 11px}.sidebar-foot{display:none}.wrap{padding:12px 10px 30px}.overview-head{gap:10px}.market-ribbon{height:32px}.topbar{position:sticky;top:0}}
+@media(prefers-reduced-motion:reduce){.tab.active{animation:none}}
+
 </style></head><body><header class="topbar"><div class="brand"><div class="brand-mark">N</div><div><h2>NSE INVESTMENT INTELLIGENCE</h2><span id="asof" class="muted">Loading latest EOD snapshot…</span></div></div><div class="global-search"><span class="search-icon">⌕</span><input id="globalSearch" list="companySuggestions" placeholder="Search company, symbol or ETF…" autocomplete="off"><datalist id="companySuggestions"></datalist><button id="globalSearchBtn">Open</button></div></header>
 <div class="market-ribbon"><span class="ribbon-label">QUANT LEADERS · EOD SNAPSHOT</span><div id="ribbonItems" class="ribbon-items"><span class="ribbon-item">Loading ranked symbols…</span></div></div>
 <div class="app-shell"><aside class="sidebar"><div class="side-label">WORKSPACE</div><button class="side-link active" data-tab="overview"><span>▦</span> Market overview</button><button class="side-link" data-tab="company"><span>⌕</span> Company research</button><button class="side-link" data-tab="invest"><span>↗</span> Investment rankings</button><button class="side-link" data-tab="universe"><span>▤</span> Market universe</button><button class="side-link" data-tab="global"><span>◎</span> Global companies</button><div class="side-label">MARKETS</div><button class="side-link" data-tab="fo"><span>⌁</span> F&O intelligence</button><button class="side-link" data-tab="technical"><span>⌗</span> Technical charts</button><div class="side-label">MY DESK</div><button class="side-link" data-tab="portfolio"><span>▣</span> Portfolio lab</button><button class="side-link" data-tab="alerts"><span>◉</span> Alerts & signals</button><button class="side-link ai-nav" data-tab="ai-desk"><span>✧</span> AI research desk</button><a class="side-link side-anchor" href="supply_chain.html"><span>⌘</span> Supply-chain research</a></aside><main class="wrap">
