@@ -41,6 +41,19 @@ jobs:
           name: nse-analysis-engine
           path: output/
 
+      - name: Verify mandatory feature coverage artifact
+        run: |
+          set -euo pipefail
+          test -s output/feature_coverage_status.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          status=json.loads(Path("output/feature_coverage_status.json").read_text())
+          if status.get("status") != "passed":
+              raise SystemExit("Refusing Pages deployment: mandatory feature coverage is not passed")
+          print("Feature coverage release gate:", status.get("status"))
+          PY
+
       - name: Build unified online terminal
         run: python src/build_terminal.py
 
@@ -51,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p public-site
-          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json terminal_global.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json; do
+          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json terminal_global.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json feature_coverage_status.json; do
             test -s "output/$file"
             cp "output/$file" public-site/
           done
