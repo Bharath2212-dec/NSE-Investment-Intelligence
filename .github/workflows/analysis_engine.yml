@@ -20,6 +20,7 @@ jobs:
           tar -xzf /tmp/repository.tar.gz --strip-components=1 -C .
           test -f src/quant_engine.py
           test -f src/build_supply_chain.py
+          test -f src/validate_feature_coverage.py
           echo "Analysis engine source downloaded and verified."
 
       - name: Set up Python
@@ -71,14 +72,18 @@ jobs:
       - name: Build company supply-chain intelligence
         run: python src/build_supply_chain.py --output-dir output
 
+      - name: Enforce populated NSE feature coverage
+        run: |
+          set -euo pipefail
+          python -m py_compile src/validate_feature_coverage.py
+          python src/validate_feature_coverage.py --output-dir output
+
       - name: Validate analysis-engine outputs
         run: |
           set -euo pipefail
           python -m py_compile src/build_global_financials.py src/build_global_directory.py src/build_fundamentals.py src/build_supply_chain.py
           python -m unittest discover -s tests -p 'test_*.py'
-          # Core NSE analysis outputs are mandatory. Optional global enrichment
-          # must emit explicit status + schema-correct empty files if unavailable.
-          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html; do
+          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html feature_coverage_status.json; do
             if [ ! -s "output/$file" ]; then echo "::error::Required analysis output missing or empty: $file"; exit 1; fi
           done
           for file in global_companies.csv global_directory_status.json global_financials.csv global_financials.json global_financials_status.json fundamentals_data.json fundamentals_calculation_status.json; do
@@ -94,6 +99,9 @@ jobs:
           facts = json.loads((out / "global_financials.json").read_text())
           if not isinstance(facts, list):
               raise SystemExit("global_financials.json must contain a JSON array")
+          gate = json.loads((out / "feature_coverage_status.json").read_text())
+          if gate.get("status") != "passed":
+              raise SystemExit("Mandatory NSE feature coverage did not pass")
           print(f"Global financial facts validated: {len(facts)}")
           PY
           echo "Analysis output sizes:"
