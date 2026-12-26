@@ -38,7 +38,12 @@ def build():
         supply_chain=json.loads(supply_path.read_text(encoding="utf-8")) if supply_path.exists() else {"coverage":{},"data_note":"Supply-chain data file not built."}
     except Exception as exc:
         supply_chain={"coverage":{},"data_note":"Supply-chain data load error: "+str(exc)}
-    data={"stocks":stocks,"universe":universe,"futures":futures,"options":options,"oi":oi,"fo_status":status,
+    coverage_path=out/"company_data_coverage.json"
+    try:
+        company_data_coverage=json.loads(coverage_path.read_text(encoding="utf-8")) if coverage_path.exists() else {"summary":{},"companies":[]}
+    except Exception as exc:
+        company_data_coverage={"summary":{},"companies":[],"error":str(exc)}
+    data={"company_data_coverage":company_data_coverage,"stocks":stocks,"universe":universe,"futures":futures,"options":options,"oi":oi,"fo_status":status,
           "fundamentals":fundamentals,"supply_chain":supply_chain,
           "global_companies":global_companies,"global_status":global_status,"global_financials":global_financials,"global_financials_status":global_financials_status}
     (out/"terminal_data.json").write_text(json.dumps(data,allow_nan=False),encoding="utf-8")
