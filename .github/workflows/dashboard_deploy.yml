@@ -55,6 +55,9 @@ jobs:
             test -s "output/$file"
             cp "output/$file" public-site/
           done
+          mkdir -p public-site/app
+          for file in index.html app.css app.js; do test -s "app/$file"; cp "app/$file" public-site/app/; done
+          echo "Groww-style investment app staged at /app/"
           echo "Public Pages payload by file:"
           du -ah public-site | sort -h
           echo "Total public Pages payload:"
