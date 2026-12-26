@@ -62,6 +62,11 @@ class BusinessDnaGraphTests(unittest.TestCase):
                 "evidence_excerpt", "review_status"
             ]).to_csv(data / "disclosure_evidence.csv", index=False)
 
+            pd.DataFrame([
+                {"symbol":"TESTCO","security_name":"Test Company","isin":"INE000000001","instrument_type":"CASH","asset_class":"Equity","series":"EQ"},
+                {"symbol":"EMPTYCO","security_name":"No Disclosure Company","isin":"INE000000002","instrument_type":"CASH","asset_class":"Equity","series":"EQ"},
+            ]).to_csv(out / "market_universe.csv", index=False)
+
             with patch("src.build_supply_chain.BASE", data):
                 build(out)
 
@@ -75,6 +80,14 @@ class BusinessDnaGraphTests(unittest.TestCase):
             self.assertEqual(len(graph["unverified_candidates"]), 1)
             self.assertEqual(graph["unverified_candidates"][0]["counterparty"], "Unreviewed Candidate Ltd")
             self.assertNotIn("Unreviewed Candidate Ltd", [node["label"] for node in graph["nodes"]])
+            issuer_nodes = {node["symbol"]: node for node in graph["nodes"] if node["entity_type"] == "listed_company"}
+            self.assertEqual(set(issuer_nodes), {"TESTCO", "EMPTYCO"})
+            self.assertEqual(issuer_nodes["EMPTYCO"]["relationship_status"], "NO_VERIFIED_DISCLOSURE_FOUND")
+            self.assertEqual(issuer_nodes["EMPTYCO"]["verified_relationship_count"], 0)
+            self.assertEqual(graph["coverage"]["listed_companies"], 2)
+            self.assertEqual(graph["coverage"]["companies_with_verified_edges"], 1)
+            self.assertEqual(graph["coverage"]["companies_without_verified_edges"], 1)
+            self.assertEqual(graph["coverage"]["relationship_coverage_pct"], 50.0)
 
 
 if __name__ == "__main__":
