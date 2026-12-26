@@ -74,8 +74,11 @@ jobs:
       - name: Validate analysis-engine outputs
         run: |
           set -euo pipefail
-          python -m py_compile src/build_global_financials.py src/build_global_directory.py src/build_fundamentals.py src/build_supply_chain.py
+          python -m py_compile src/build_global_financials.py src/build_global_directory.py src/build_fundamentals.py src/build_supply_chain.py src/model_checker.py
           python -m unittest discover -s tests -p 'test_*.py'
+          # Model health is evaluated separately from unit tests. WARN is visible and
+          # honest for unavailable sources; malformed or missing core model outputs fail CI.
+          python src/model_checker.py --output-dir output
           # Core NSE analysis outputs are mandatory. Optional global enrichment
           # must emit explicit status + schema-correct empty files if unavailable.
           for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html; do
