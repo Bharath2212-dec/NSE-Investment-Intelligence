@@ -68,7 +68,10 @@ jobs:
           python src/build_dashboard.py --input output/equities.csv --output-dir output
           python src/quant_engine.py --input output/equities.csv --output-dir output
 
-      - name: Build stock, mutual-fund NAV and NSE filing catalogues\n        run: python src/build_investment_catalogues.py --output-dir output\n\n      - name: Discover company reports and extract supply-chain evidence
+      - name: Build stock, mutual-fund NAV and NSE filing catalogues
+        run: python src/build_investment_catalogues.py --output-dir output
+
+      - name: Discover company reports and extract supply-chain evidence
         run: python src/discover_supply_chain.py --output-dir output
 
       - name: Build company supply-chain intelligence
