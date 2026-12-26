@@ -85,8 +85,48 @@ def build(output_dir):
     rel_records=rel.replace({float("nan"):None}).to_dict("records")
     metric_records=metrics.replace({float("nan"):None}).to_dict("records")
     source_records=collect_source_metadata(sources)
-    payload={"relationships":rel_records,"candidates":candidates.replace({float("nan"):None}).to_dict("records"),
-             "evidence":evidence.replace({float("nan"):None}).to_dict("records"),
+    candidate_records=candidates.replace({float("nan"):None}).to_dict("records")
+    evidence_records=evidence.replace({float("nan"):None}).to_dict("records")
+    # Business DNA graph: verified edges only; extracted candidates stay separate.
+    nodes={}
+    edges=[]
+    for item in rel_records:
+        issuer=str(item.get("company_symbol","")).strip().upper()
+        counterparty=str(item.get("counterparty","")).strip()
+        if not issuer or not counterparty:
+            continue
+        issuer_id="nse:"+issuer
+        counterparty_id="entity:"+re.sub(r"[^a-z0-9]+","-",counterparty.lower()).strip("-")
+        nodes.setdefault(issuer_id,{"id":issuer_id,"label":issuer,"entity_type":"listed_company","exchange":"NSE"})
+        nodes.setdefault(counterparty_id,{"id":counterparty_id,"label":counterparty,"entity_type":"disclosed_counterparty"})
+        edges.append({
+            "id":f"{issuer_id}|{str(item.get('relationship_type','')).lower()}|{counterparty_id}|{item.get('fiscal_year','')}",
+            "from":issuer_id,"to":counterparty_id,
+            "relationship_type":str(item.get("relationship_type","")).lower(),
+            "segment":item.get("segment",""),"product_or_service":item.get("product_or_service",""),
+            "geography":item.get("geography",""),"value":item.get("value",""),
+            "value_currency":item.get("value_currency",""),"share_pct":item.get("share_pct",""),
+            "fiscal_year":item.get("fiscal_year",""),"source_url":item.get("source_url",""),
+            "source_title":item.get("source_title",""),"source_page":item.get("source_page",""),
+            "evidence_excerpt":item.get("evidence_excerpt",""),
+            "confidence":item.get("confidence",""),"verification_status":"verified_disclosed",
+            "disclosure_type":"public_company_disclosure"
+        })
+    business_dna={
+        "schema_version":"1.0","nodes":list(nodes.values()),"edges":edges,
+        "unverified_candidates":candidate_records,
+        "coverage":{
+            "verified_edges":len(edges),
+            "listed_companies":sum(1 for n in nodes.values() if n["entity_type"]=="listed_company"),
+            "counterparties":sum(1 for n in nodes.values() if n["entity_type"]=="disclosed_counterparty"),
+            "unverified_candidates":len(candidate_records),
+            "companies_with_verified_edges":len({e["from"] for e in edges})
+        },
+        "verification_policy":"Only reviewed relationships with an HTTP(S) source, non-empty evidence excerpt and valid page number enter verified edges. Extracted candidates remain unverified.",
+        "generated_from":"supply_chain_data"
+    }
+    payload={"relationships":rel_records,"candidates":candidate_records,
+             "evidence":evidence_records,"business_dna":business_dna,
              "disclosures":metric_records,"sources":source_records,
              "coverage":{"named_relationships":len(rel_records),"companies_with_named_relationships":int(rel["company_symbol"].nunique()) if not rel.empty else 0,
                          "companies_with_disclosure_metrics":int(metrics["company_symbol"].nunique()) if not metrics.empty else 0,
