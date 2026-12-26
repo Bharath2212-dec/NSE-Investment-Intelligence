@@ -153,14 +153,18 @@ def build(output_dir):
             "confidence":item.get("confidence",""),"verification_status":"verified_disclosed",
             "disclosure_type":"public_company_disclosure"
         })
-    companies_with_edges={e["from"] for e in edges}
+    relationship_counts={}
+    for edge in edges:
+        relationship_counts[edge["from"]]=relationship_counts.get(edge["from"],0)+1
     for issuer_id,node in nodes.items():
         if node.get("entity_type")!="listed_company":
             continue
-        count=sum(1 for edge in edges if edge["from"]==issuer_id)
+        count=relationship_counts.get(issuer_id,0)
         node["verified_relationship_count"]=count
         node["relationship_status"]="VERIFIED_RELATIONSHIPS_AVAILABLE" if count else "NO_VERIFIED_DISCLOSURE_FOUND"
-    listed_companies=listed_companies or sum(1 for n in nodes.values() if n["entity_type"]=="listed_company")
+    listed_issuer_ids={node_id for node_id,node in nodes.items() if node.get("entity_type")=="listed_company"}
+    companies_with_edges={edge["from"] for edge in edges if edge["from"] in listed_issuer_ids}
+    listed_companies=len(listed_issuer_ids)
     companies_without_edges=max(0,listed_companies-len(companies_with_edges))
     business_dna={
         "schema_version":"1.0","nodes":list(nodes.values()),"edges":edges,
