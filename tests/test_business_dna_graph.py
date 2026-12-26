@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import pandas as pd
@@ -61,7 +62,8 @@ class BusinessDnaGraphTests(unittest.TestCase):
                 "evidence_excerpt", "review_status"
             ]).to_csv(data / "disclosure_evidence.csv", index=False)
 
-            build(out)
+            with patch("src.build_supply_chain.BASE", data):
+                build(out)
 
             graph = json.loads((out / "business_dna_graph.json").read_text(encoding="utf-8"))
             self.assertEqual(len(graph["edges"]), 1)
