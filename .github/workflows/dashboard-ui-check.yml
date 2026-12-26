@@ -12,6 +12,8 @@ on:
       - "src/build_supply_chain.py"
       - "src/build_fundamentals.py"
       - "tests/test_fundamentals_calculations.py"
+      - "app/**"
+      - "tests/test_investment_app.py"
       - "src/discover_supply_chain.py"
       - "src/quant_engine.py"
       - "src/process_nse_fo.py"
@@ -86,6 +88,10 @@ jobs:
           print("Extracted embedded dashboard JavaScript.")
           PY
           node --check /tmp/dashboard.js
+      - name: Validate new investment app assets and interactions
+        run: |
+          node --check app/app.js
+          python tests/test_investment_app.py
       - name: Test supply-chain discovery and evidence verification
         run: python -m unittest discover -s tests -p 'test_supply_chain_candidate_quality.py'
       - name: Test multi-provider supply-chain search fallback
