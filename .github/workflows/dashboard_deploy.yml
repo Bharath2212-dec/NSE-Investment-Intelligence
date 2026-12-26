@@ -47,7 +47,14 @@ jobs:
       - name: Split terminal data into on-demand payloads
         run: python src/split_terminal_payload.py
 
-      - name: Validate investment app interface\n        run: |\n          node --check app/app.js\n          python tests/test_investment_app.py\n          python -m py_compile src/build_investment_catalogues.py\n          python tests/test_investment_catalogues.py\n\n      - name: Stage lean public website
+      - name: Validate investment app interface
+        run: |
+          node --check app/app.js
+          python tests/test_investment_app.py
+          python -m py_compile src/build_investment_catalogues.py
+          python tests/test_investment_catalogues.py
+
+      - name: Stage lean public website
         run: |
           set -euo pipefail
           mkdir -p public-site
@@ -55,7 +62,10 @@ jobs:
             test -s "output/$file"
             cp "output/$file" public-site/
           done
-          mkdir -p public-site/app\n          for file in index.html app.css app.js; do test -s "app/$file"; cp "app/$file" public-site/app/; done\n          echo "Groww-style investment app staged at /app/"\n          echo "Public Pages payload by file:"
+          mkdir -p public-site/app
+          for file in index.html app.css app.js; do test -s "app/$file"; cp "app/$file" public-site/app/; done
+          echo "Groww-style investment app staged at /app/"
+          echo "Public Pages payload by file:"
           du -ah public-site | sort -h
           echo "Total public Pages payload:"
           du -sb public-site
