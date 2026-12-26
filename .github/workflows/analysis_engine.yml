@@ -68,7 +68,7 @@ jobs:
           python src/build_dashboard.py --input output/equities.csv --output-dir output
           python src/quant_engine.py --input output/equities.csv --output-dir output
 
-      - name: Discover company reports and extract supply-chain evidence
+      - name: Build stock, mutual-fund NAV and NSE filing catalogues\n        run: python src/build_investment_catalogues.py --output-dir output\n\n      - name: Discover company reports and extract supply-chain evidence
         run: python src/discover_supply_chain.py --output-dir output
 
       - name: Build company supply-chain intelligence
@@ -77,14 +77,14 @@ jobs:
       - name: Validate analysis-engine outputs
         run: |
           set -euo pipefail
-          python -m py_compile src/build_global_financials.py src/build_global_directory.py src/build_fundamentals.py src/build_supply_chain.py
+          python -m py_compile src/build_global_financials.py src/build_global_directory.py src/build_fundamentals.py src/build_supply_chain.py src/build_investment_catalogues.py
           python -m unittest discover -s tests -p 'test_*.py'
           # Core NSE analysis outputs are mandatory. Optional global enrichment
           # must emit explicit status + schema-correct empty files if unavailable.
           for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html; do
             if [ ! -s "output/$file" ]; then echo "::error::Required analysis output missing or empty: $file"; exit 1; fi
           done
-          for file in global_companies.csv global_directory_status.json global_financials.csv global_financials.json global_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv; do
+          for file in global_companies.csv global_directory_status.json global_financials.csv global_financials.json global_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv investment_catalogue.json; do
             if [ ! -s "output/$file" ]; then echo "::error::Global enrichment output missing: $file"; exit 1; fi
           done
           python - <<'PY'
