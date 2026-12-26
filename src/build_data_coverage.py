@@ -5,9 +5,31 @@ Every equity in market_universe.csv is retained, including issuers without
 filing data. Missing fields carry a reason, required inputs and official
 source endpoints; no missing value is converted to zero or estimated.
 """
-import argparse, json
+import argparse, json, math
 from pathlib import Path
 import pandas as pd
+
+def json_safe(value):
+    """Recursively convert pandas/numpy missing or scalar values for strict JSON."""
+    if isinstance(value, dict):
+        return {str(k): json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    if value is None:
+        return None
+    if hasattr(value, "item"):
+        try:
+            value = value.item()
+        except (TypeError, ValueError):
+            pass
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    return value
 
 METRICS = {
  "revenue": ("Revenue", ["NSE/BSE annual and quarterly results", "Annual report income statement"]),
@@ -83,7 +105,7 @@ def build(output_dir="output"):
           "valuation_multiples_expected":len(records)*len(VALUATIONS),
           "policy":"All listed equity rows are retained. NOT_SOURCED and AWAITING_INPUTS are explicit statuses, never zero values.",
           "official_sources":OFFICIAL_SOURCES}
- (out/"company_data_coverage.json").write_text(json.dumps({"summary":summary,"companies":records},ensure_ascii=False,allow_nan=False),encoding="utf-8")
+ (out/"company_data_coverage.json").write_text(json.dumps(json_safe({"summary":summary,"companies":records}),ensure_ascii=False,allow_nan=False),encoding="utf-8")
  pd.DataFrame([{"symbol":x["symbol"],"company_name":x["company_name"],"company_financial_status":x["company_financial_status"],"financial_coverage_pct":x["financial_coverage_pct"],"valuation_available":sum(v["value"] is not None for v in x["valuation"].values()),"valuation_expected":len(VALUATIONS),"filing_source":x["filing_source"]} for x in records]).to_csv(out/"company_data_coverage.csv",index=False)
  print("COMPANY DATA COVERAGE:",json.dumps(summary))
 if __name__=="__main__":
