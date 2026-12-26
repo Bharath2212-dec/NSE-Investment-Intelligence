@@ -137,15 +137,27 @@ def build(output_dir="output"):
     universe = pd.read_csv(universe_path, low_memory=False) if universe_path.exists() else pd.DataFrame()
     cash = universe[universe.get("instrument_type", pd.Series(dtype=str)).astype(str).str.upper().eq("CASH")] if not universe.empty else pd.DataFrame()
     equity = cash[cash.get("asset_class", pd.Series(dtype=str)).astype(str).str.lower().eq("equity")] if not cash.empty else pd.DataFrame()
-    symbols = {str(x.get("symbol", "")).upper() for x in stock_rows}
+    universe_by_symbol = {}
     for row in equity.to_dict("records"):
         symbol = str(row.get("symbol", "")).upper()
+        if symbol:
+            universe_by_symbol[symbol] = row
+    symbols = {str(x.get("symbol", "")).upper() for x in stock_rows}
+    for item in stock_rows:
+        symbol = str(item.get("symbol", "")).upper()
+        master = universe_by_symbol.get(symbol, {})
+        item["company_name"] = master.get("security_name") or item.get("company_name") or symbol
+        item["sector"] = master.get("sector") or item.get("sector") or ""
+        item["source"] = "NSE EOD quantitative dataset"
+        item["data_status"] = "EOD_NOT_LIVE"
+    for symbol, row in universe_by_symbol.items():
         if symbol and symbol not in symbols:
             stock_rows.append({
                 "symbol": symbol, "company_name": row.get("security_name") or symbol,
+                "sector": row.get("sector") or "",
                 "close": row.get("close"), "day_change_pct": None,
                 "source": "NSE EOD market-universe archive",
-                "data_status": "EOD_PRICE_IF_AVAILABLE",
+                "data_status": "EOD_NOT_LIVE",
             })
     catalogue = {
         "generated_utc": datetime.now(timezone.utc).isoformat(),
