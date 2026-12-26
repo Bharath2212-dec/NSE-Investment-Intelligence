@@ -98,6 +98,39 @@ def build(output_dir):
     # Business DNA graph: verified edges only; extracted candidates stay separate.
     nodes={}
     edges=[]
+    # Seed the issuer side from the complete active NSE cash-equity universe.
+    # This gives every eligible listed company a Business DNA profile node,
+    # even when the current disclosure dataset contains no verified edges.
+    universe_path=out/"market_universe.csv"
+    listed_companies=0
+    if universe_path.exists():
+        universe=pd.read_csv(universe_path,low_memory=False).fillna("")
+        required={"symbol","instrument_type","asset_class","series"}
+        if required.issubset(universe.columns):
+            eligible=universe[
+                universe["instrument_type"].astype(str).str.upper().eq("CASH")
+                & universe["asset_class"].astype(str).str.upper().eq("EQUITY")
+                & universe["series"].astype(str).str.upper().isin({"EQ","SM","ST","BE","BZ","E1","E2"})
+            ].copy()
+            eligible["symbol"]=eligible["symbol"].astype(str).str.strip().str.upper()
+            eligible=eligible[eligible["symbol"].ne("") & eligible["symbol"].ne("NAN")]
+            eligible=eligible.sort_values(["security_name","symbol"] if "security_name" in eligible.columns else ["symbol"])
+            eligible=eligible.drop_duplicates("symbol",keep="first")
+            for company in eligible.to_dict("records"):
+                symbol=str(company["symbol"])
+                issuer_id="nse:"+symbol
+                nodes.setdefault(issuer_id,{
+                    "id":issuer_id,
+                    "label":str(company.get("security_name") or symbol).strip() or symbol,
+                    "symbol":symbol,
+                    "entity_type":"listed_company",
+                    "exchange":"NSE",
+                    "isin":str(company.get("isin","")),
+                    "series":str(company.get("series","")),
+                    "verified_relationship_count":0,
+                    "relationship_status":"NO_VERIFIED_DISCLOSURE_FOUND"
+                })
+            listed_companies=len(eligible)
     for item in rel_records:
         issuer=str(item.get("company_symbol","")).strip().upper()
         counterparty=str(item.get("counterparty","")).strip()
@@ -120,15 +153,26 @@ def build(output_dir):
             "confidence":item.get("confidence",""),"verification_status":"verified_disclosed",
             "disclosure_type":"public_company_disclosure"
         })
+    companies_with_edges={e["from"] for e in edges}
+    for issuer_id,node in nodes.items():
+        if node.get("entity_type")!="listed_company":
+            continue
+        count=sum(1 for edge in edges if edge["from"]==issuer_id)
+        node["verified_relationship_count"]=count
+        node["relationship_status"]="VERIFIED_RELATIONSHIPS_AVAILABLE" if count else "NO_VERIFIED_DISCLOSURE_FOUND"
+    listed_companies=listed_companies or sum(1 for n in nodes.values() if n["entity_type"]=="listed_company")
+    companies_without_edges=max(0,listed_companies-len(companies_with_edges))
     business_dna={
         "schema_version":"1.0","nodes":list(nodes.values()),"edges":edges,
         "unverified_candidates":candidate_records,
         "coverage":{
+            "listed_companies":listed_companies,
+            "companies_with_verified_edges":len(companies_with_edges),
+            "companies_without_verified_edges":companies_without_edges,
+            "relationship_coverage_pct":round(100*len(companies_with_edges)/listed_companies,2) if listed_companies else 0,
             "verified_edges":len(edges),
-            "listed_companies":sum(1 for n in nodes.values() if n["entity_type"]=="listed_company"),
             "counterparties":sum(1 for n in nodes.values() if n["entity_type"]=="disclosed_counterparty"),
-            "unverified_candidates":len(candidate_records),
-            "companies_with_verified_edges":len({e["from"] for e in edges})
+            "unverified_candidates":len(candidate_records)
         },
         "verification_policy":"Only reviewed relationships with an HTTP(S) source, non-empty evidence excerpt and valid page number enter verified edges. Extracted candidates remain unverified.",
         "generated_from":"supply_chain_data"
@@ -151,12 +195,13 @@ body{margin:0;background:#080d18;color:#edf4ff;font:13px Arial}header{padding:20
 <header><h2>COMPANY SUPPLY-CHAIN INTELLIGENCE</h2><div class="muted">Supplier • manufacturer/service provider • customer ecosystem | Evidence-led disclosures</div><p><a href="index.html" style="color:#9bc7ff">← Back to NSE terminal</a></p></header>
 <main><div class="grid"><div class="kpi">Named relationships<div class="big" id="nrel">—</div></div><div class="kpi">Companies covered<div class="big" id="nco">—</div></div><div class="kpi">Disclosure metrics<div class="big" id="nmet">—</div></div><div class="kpi">Sources checked<div class="big" id="nsrc">—</div></div></div>
 <div class="panel"><b>Search company ecosystem</b><p class="muted">Search any NSE symbol. The graph and tables show only relationships backed by a cited public disclosure or registered source.</p><input id="q" placeholder="Company symbol or counterparty"><select id="type"><option value="">All relationship types</option><option>supplier</option><option>customer</option><option>buyer</option><option>distributor</option><option>logistics</option><option>technology</option></select><button id="clear">Clear</button><div id="flow" class="flow"></div><div class="tablebox"><table><thead><tr><th>Listed company</th><th>Relationship</th><th>Counterparty</th><th>Segment / input</th><th>Geography</th><th>Value</th><th>Share %</th><th>FY</th><th>Confidence</th><th>Evidence</th></tr></thead><tbody id="rows"></tbody></table></div><p id="note" class="muted"></p></div>
+<div class="panel"><b>Business DNA issuer directory</b><p class="muted">All eligible NSE cash-equity issuers are listed below. A company with no verified edge is still present; it means no named relationship has yet been verified in the collected disclosures, not that the company has no suppliers or customers. Search the symbol or name above to narrow this directory.</p><div class="tablebox"><table><thead><tr><th>Symbol</th><th>Company</th><th>Verified relationships</th><th>Current coverage status</th></tr></thead><tbody id="companyDirectory"></tbody></table></div><p class="muted" id="directoryNote"></p></div>
 <div class="panel"><b>Automated disclosure candidates — review before treating as confirmed</b><p class="muted">These names were extracted from tables in discovered reports. They are unverified candidates, not confirmed commercial relationships. Open the cited report and page before relying on them.</p><div class="tablebox"><table><thead><tr><th>Company</th><th>Candidate counterparty</th><th>Relationship hint</th><th>FY</th><th>Page</th><th>Confidence</th><th>Evidence</th><th>Source</th></tr></thead><tbody id="candidates"></tbody></table></div></div>
 <div class="panel"><b>Supplier and customer concentration</b><p class="muted">BRSR metrics may disclose aggregate trading-house and dealer concentration without naming counterparties. These metrics are useful for dependency analysis but do not reveal identities.</p><div class="tablebox"><table><thead><tr><th>Company</th><th>FY</th><th>Trading-house purchase %</th><th>Trading houses</th><th>Top 10 purchase %</th><th>Dealer sales %</th><th>Dealers</th><th>Top 10 sales %</th><th>RPT purchase %</th><th>RPT sales %</th><th>Source</th></tr></thead><tbody id="metrics"></tbody></table></div></div>
 <div class="panel"><b>Source register</b><div class="tablebox"><table><thead><tr><th>Company</th><th>Source type</th><th>Document / page</th><th>Fiscal year</th><th>Fetch status</th><th>URL</th></tr></thead><tbody id="sources"></tbody></table></div></div>
 <p class="muted" id="disclaimer"></p></main><script>
 let D={};function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function render(){let q=document.getElementById("q").value.toLowerCase(),t=document.getElementById("type").value;let a=(D.relationships||[]).filter(x=>(!q||(String(x.company_symbol)+" "+String(x.counterparty)).toLowerCase().includes(q))&&(!t||String(x.relationship_type).toLowerCase()===t));document.getElementById("rows").innerHTML=a.map(x=>"<tr><td>"+esc(x.company_symbol)+"</td><td>"+esc(x.relationship_type)+"</td><td>"+esc(x.counterparty)+"</td><td>"+esc(x.segment||x.product_or_service)+"</td><td>"+esc(x.geography)+"</td><td>"+esc(x.value)+" "+esc(x.value_currency)+"</td><td>"+esc(x.share_pct)+"</td><td>"+esc(x.fiscal_year)+"</td><td>"+esc(x.confidence||x.disclosure_status)+"</td><td>"+(x.source_url?"<a target='_blank' rel='noopener' href='"+esc(x.source_url)+"'>Open source</a>":"Not linked")+"</td></tr>").join("");let edges=(D.business_dna&&D.business_dna.edges)||[];let graphRows=edges.filter(x=>(!q||(String(x.from)+" "+String(x.to)+" "+String(x.relationship_type)).toLowerCase().includes(q)||String((D.business_dna.nodes||[]).find(n=>n.id===x.to)?.label||"").toLowerCase().includes(q))&&(!t||x.relationship_type===t));document.getElementById("flow").innerHTML=graphRows.slice(0,40).map(x=>{let n=(D.business_dna.nodes||[]).find(v=>v.id===x.to)||{};return "<div class='node'><b>"+esc(x.from.replace("nse:",""))+"</b><div class='muted'>"+esc(x.relationship_type)+" → "+esc(n.label||x.to)+"</div><div class='muted'>FY "+esc(x.fiscal_year)+" · p."+esc(x.source_page)+"</div>"+(x.source_url?"<a target='_blank' rel='noopener' href='"+esc(x.source_url)+"'>Evidence ↗</a>":"")+"</div>";}).join("")||"<div class='muted'>No verified graph edges match this search. Unverified candidates are listed separately below.</div>";document.getElementById("note").textContent=a.length+" evidence-backed relationships shown. Graph: "+graphRows.length+" verified edges. No record does not mean the company has no suppliers or customers."}
+function render(){let q=document.getElementById("q").value.toLowerCase(),t=document.getElementById("type").value;let a=(D.relationships||[]).filter(x=>(!q||(String(x.company_symbol)+" "+String(x.counterparty)).toLowerCase().includes(q))&&(!t||String(x.relationship_type).toLowerCase()===t));document.getElementById("rows").innerHTML=a.map(x=>"<tr><td>"+esc(x.company_symbol)+"</td><td>"+esc(x.relationship_type)+"</td><td>"+esc(x.counterparty)+"</td><td>"+esc(x.segment||x.product_or_service)+"</td><td>"+esc(x.geography)+"</td><td>"+esc(x.value)+" "+esc(x.value_currency)+"</td><td>"+esc(x.share_pct)+"</td><td>"+esc(x.fiscal_year)+"</td><td>"+esc(x.confidence||x.disclosure_status)+"</td><td>"+(x.source_url?"<a target='_blank' rel='noopener' href='"+esc(x.source_url)+"'>Open source</a>":"Not linked")+"</td></tr>").join("");let edges=(D.business_dna&&D.business_dna.edges)||[];let graphRows=edges.filter(x=>(!q||(String(x.from)+" "+String(x.to)+" "+String(x.relationship_type)).toLowerCase().includes(q)||String((D.business_dna.nodes||[]).find(n=>n.id===x.to)?.label||"").toLowerCase().includes(q))&&(!t||x.relationship_type===t));document.getElementById("flow").innerHTML=graphRows.slice(0,40).map(x=>{let n=(D.business_dna.nodes||[]).find(v=>v.id===x.to)||{};return "<div class='node'><b>"+esc(x.from.replace("nse:",""))+"</b><div class='muted'>"+esc(x.relationship_type)+" → "+esc(n.label||x.to)+"</div><div class='muted'>FY "+esc(x.fiscal_year)+" · p."+esc(x.source_page)+"</div>"+(x.source_url?"<a target='_blank' rel='noopener' href='"+esc(x.source_url)+"'>Evidence ↗</a>":"")+"</div>";}).join("")||"<div class='muted'>No verified graph edges match this search. Unverified candidates are listed separately below.</div>";document.getElementById("note").textContent=a.length+" evidence-backed relationships shown. Graph: "+graphRows.length+" verified edges. No record does not mean the company has no suppliers or customers.";let issuers=(D.business_dna&&D.business_dna.nodes||[]).filter(x=>x.entity_type==="listed_company").filter(x=>!q||(String(x.symbol||x.label).toLowerCase().includes(q)||String(x.label).toLowerCase().includes(q)));document.getElementById("companyDirectory").innerHTML=issuers.slice(0,250).map(x=>"<tr><td>"+esc(x.symbol||x.label)+"</td><td>"+esc(x.label)+"</td><td>"+esc(x.verified_relationship_count||0)+"</td><td>"+esc(x.relationship_status||"NO_VERIFIED_DISCLOSURE_FOUND")+"</td></tr>").join("")||"<tr><td colspan='4'>No listed company matches this search.</td></tr>";document.getElementById("directoryNote").textContent="Showing "+Math.min(250,issuers.length)+" of "+issuers.length+" matching NSE issuers. Use search to narrow the full directory."}
 fetch("supply_chain_data.json").then(r=>r.json()).then(d=>{D=d;document.getElementById("nrel").textContent=d.coverage.named_relationships;document.getElementById("nco").textContent=d.coverage.companies_with_named_relationships;document.getElementById("nmet").textContent=d.disclosures.length;document.getElementById("nsrc").textContent=d.coverage.registered_sources;render();if(!d.coverage.registered_sources&&!d.coverage.named_relationships&&!d.coverage.evidence_pages){document.getElementById("note").textContent="No issuer reports or relationship evidence were discovered in the latest run. Empty search results are retried daily; do not treat this as proof that a company has no suppliers or customers.";}document.getElementById("candidates").innerHTML=(d.candidates||[]).map(x=>"<tr><td>"+esc(x.company_symbol)+"</td><td>"+esc(x.counterparty)+"</td><td>"+esc(x.relationship_type)+"</td><td>"+esc(x.fiscal_year)+"</td><td>"+esc(x.source_page)+"</td><td>"+esc(x.confidence)+"</td><td>"+esc(x.evidence_excerpt)+"</td><td>"+(x.source_url?"<a target='_blank' rel='noopener' href='"+esc(x.source_url)+"'>Open report</a>":"—")+"</td></tr>").join("");document.getElementById("metrics").innerHTML=d.disclosures.map(x=>"<tr><td>"+esc(x.company_symbol)+"</td><td>"+esc(x.fiscal_year)+"</td><td>"+esc(x.purchases_from_trading_houses_pct)+"</td><td>"+esc(x.trading_house_count)+"</td><td>"+esc(x.top10_purchase_concentration_pct)+"</td><td>"+esc(x.sales_to_dealers_pct)+"</td><td>"+esc(x.dealer_count)+"</td><td>"+esc(x.top10_sales_concentration_pct)+"</td><td>"+esc(x.related_party_purchase_pct)+"</td><td>"+esc(x.related_party_sales_pct)+"</td><td>"+(x.source_url?"<a target='_blank' rel='noopener' href='"+esc(x.source_url)+"'>Open</a>":"—")+"</td></tr>").join("");document.getElementById("sources").innerHTML=d.sources.map(x=>"<tr><td>"+esc(x.company_symbol)+"</td><td>"+esc(x.source_type)+"</td><td>"+esc(x.source_title)+"</td><td>"+esc(x.fiscal_year)+"</td><td>"+esc(x.source_status)+"</td><td><a target='_blank' rel='noopener' href='"+esc(x.source_url)+"'>Open</a></td></tr>").join("");document.getElementById("disclaimer").textContent=d.data_note}).catch(e=>document.getElementById("note").textContent="Data loading error: "+e.message);
 document.getElementById("q").oninput=render;document.getElementById("type").onchange=render;document.getElementById("clear").onclick=()=>{document.getElementById("q").value="";document.getElementById("type").value="";render()};
 </script></body></html>"""
