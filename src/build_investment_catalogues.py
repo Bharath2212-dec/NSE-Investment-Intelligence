@@ -10,7 +10,7 @@ Unavailable sources produce explicit status records; no sample prices or fund
 returns are copied into the published live-data catalogue.
 """
 from __future__ import annotations
-import argparse, json, re, time
+import argparse, json, math, re, time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -120,8 +120,33 @@ def load_json(path: Path, default):
     except (OSError, ValueError):
         return default
 
+def json_safe(value):
+    """Recursively convert pandas/numpy missing values to strict JSON nulls."""
+    if isinstance(value, dict):
+        return {str(k): json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    if value is None:
+        return None
+    if isinstance(value, (pd.Timestamp, datetime)):
+        return value.isoformat()
+    if hasattr(value, "item"):
+        try:
+            value = value.item()
+        except (TypeError, ValueError):
+            pass
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    return value
+
+
 def clean_records(items):
-    return [{k: (None if pd.isna(v) else v) for k, v in x.items()} for x in items]
+    return json_safe(items)
 
 def build(output_dir="output"):
     out = Path(output_dir)
@@ -171,7 +196,7 @@ def build(output_dir="output"):
                                    "source": "Existing NSE EOD quant/universe datasets"}},
     }
     target = out / "investment_catalogue.json"
-    target.write_text(json.dumps(catalogue, ensure_ascii=False, allow_nan=False,
+    target.write_text(json.dumps(json_safe(catalogue), ensure_ascii=False, allow_nan=False,
                                  separators=(",", ":")), encoding="utf-8")
     print(json.dumps({k: catalogue["sources"][k] for k in catalogue["sources"]}, indent=2))
     print("INVESTMENT CATALOGUE:", target, "| stocks:", len(stock_rows),
