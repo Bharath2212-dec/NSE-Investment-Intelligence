@@ -84,7 +84,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_*.py'
           # Core NSE analysis outputs are mandatory. Optional global enrichment
           # must emit explicit status + schema-correct empty files if unavailable.
-          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html; do
+          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json business_dna_graph.json supply_chain.html; do
             if [ ! -s "output/$file" ]; then echo "::error::Required analysis output missing or empty: $file"; exit 1; fi
           done
           for file in global_companies.csv global_directory_status.json global_financials.csv global_financials.json global_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv investment_catalogue.json; do
@@ -101,6 +101,19 @@ jobs:
           if not isinstance(facts, list):
               raise SystemExit("global_financials.json must contain a JSON array")
           print(f"Global financial facts validated: {len(facts)}")
+          PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          graph = json.loads(Path("output/business_dna_graph.json").read_text(encoding="utf-8"))
+          assert graph.get("schema_version") == "1.0"
+          nodes = {n["id"] for n in graph.get("nodes", [])}
+          for edge in graph.get("edges", []):
+              assert edge["from"] in nodes and edge["to"] in nodes
+              assert edge.get("verification_status") == "verified_disclosed"
+              assert edge.get("source_url", "").startswith(("https://", "http://"))
+              assert int(edge.get("source_page") or 0) >= 1
+          print("Business DNA graph validated:", len(graph.get("nodes", [])), "nodes;", len(graph.get("edges", [])), "verified edges;", len(graph.get("unverified_candidates", [])), "unverified candidates")
           PY
           echo "Analysis output sizes:"
           du -ah output | sort -h | tail -25

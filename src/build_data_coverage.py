@@ -5,9 +5,31 @@ Every equity in market_universe.csv is retained, including issuers without
 filing data. Missing fields carry a reason, required inputs and official
 source endpoints; no missing value is converted to zero or estimated.
 """
-import argparse, json
+import argparse, json, math
 from pathlib import Path
 import pandas as pd
+
+def json_safe(value):
+    """Recursively convert pandas/numpy missing or scalar values for strict JSON."""
+    if isinstance(value, dict):
+        return {str(k): json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    if value is None:
+        return None
+    if hasattr(value, "item"):
+        try:
+            value = value.item()
+        except (TypeError, ValueError):
+            pass
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    return value
 
 METRICS = {
  "revenue": ("Revenue", ["NSE/BSE annual and quarterly results", "Annual report income statement"]),
@@ -36,22 +58,47 @@ OFFICIAL_SOURCES = [
  {"name":"Company annual reports", "url":"https://www.nseindia.com/companies-listing/corporate-filings-annual-reports"},
 ]
 
+def text_value(value, fallback=""):
+    if value is None:
+        return fallback
+    try:
+        if pd.isna(value):
+            return fallback
+    except (TypeError, ValueError):
+        pass
+    cleaned = str(value).strip()
+    return cleaned if cleaned and cleaned.lower() != "nan" else fallback
+
+
+def finite_number(value):
+    try:
+        number = float(value)
+        return number if math.isfinite(number) else None
+    except (TypeError, ValueError):
+        return None
+
+
 def build(output_dir="output"):
  out=Path(output_dir)
  universe=pd.read_csv(out/"market_universe.csv",low_memory=False)
- universe["asset_class"]=universe.get("asset_class","").fillna("").astype(str)
+ if "symbol" not in universe.columns:
+  raise ValueError("market_universe.csv is missing the required symbol column")
+ if "asset_class" not in universe.columns:
+  raise ValueError("market_universe.csv is missing the required asset_class column")
+ universe["asset_class"]=universe["asset_class"].fillna("").astype(str)
  equities=universe[universe.asset_class.str.contains("equity",case=False)].drop_duplicates("symbol")
  fp=out/"fundamentals_data.json"
  payload=json.loads(fp.read_text(encoding="utf-8")) if fp.exists() else {}
  companies=payload.get("companies",{}) if isinstance(payload,dict) else {}
  records=[]
  for row in equities.to_dict("records"):
-  symbol=str(row.get("symbol") or "").strip().upper()
+  symbol=text_value(row.get("symbol")).upper()
   if not symbol: continue
   fund=companies.get(symbol) or {}
   reported=fund.get("reported_facts",{}) if isinstance(fund,dict) else {}
-  ratio_rows=fund.get("key_ratios",{}).get("data",[]) if isinstance(fund,dict) else []
-  ratios={str(x.get("name","")).upper():x for x in ratio_rows}
+  ratios_data=fund.get("key_ratios",{}) if isinstance(fund,dict) else {}
+  ratio_rows=ratios_data.get("data",[]) if isinstance(ratios_data,dict) else []
+  ratios={str(x.get("name","")).upper():x for x in ratio_rows if isinstance(x,dict)}
   facts={}
   for key,(label,sources) in METRICS.items():
    value=reported.get(key)
@@ -64,16 +111,17 @@ def build(output_dir="output"):
    valuation[key]={"value":value,"unit":"x","status":"AVAILABLE" if value is not None else "AWAITING_INPUTS",
                    "missing_inputs":required if value is None else [],"formula":item.get("formula","")}
   available=sum(1 for x in facts.values() if x["value"] is not None)
+  market_price=finite_number(row.get("close"))
   records.append({
-   "symbol":symbol,"company_name":str(row.get("security_name") or symbol),
-   "isin":str(row.get("isin") or ""),"sector":str(row.get("sector") or ""),
-   "industry":str(row.get("industry") or ""),"market_price":row.get("close"),
-   "price_status":"AVAILABLE" if pd.notna(row.get("close")) else "AWAITING_LIVE_PRICE",
+   "symbol":symbol,"company_name":text_value(row.get("security_name"),symbol),
+   "isin":text_value(row.get("isin")),"sector":text_value(row.get("sector")),
+   "industry":text_value(row.get("industry")),"market_price":market_price,
+   "price_status":"AVAILABLE" if market_price is not None else "AWAITING_LIVE_PRICE",
    "financial_facts":facts,"valuation":valuation,
    "financial_coverage_pct":round(100*available/len(facts),1),
    "company_financial_status":"AVAILABLE" if available else "FILING_DATA_REQUIRED",
-   "filing_source":fund.get("source_url","") if isinstance(fund,dict) else "",
-   "last_filed_date":fund.get("filed_date","") if isinstance(fund,dict) else "",
+   "filing_source":text_value(fund.get("source_url")) if isinstance(fund,dict) else "",
+   "last_filed_date":text_value(fund.get("filed_date")) if isinstance(fund,dict) else "",
   })
  summary={"companies":len(records),
           "companies_with_financial_facts":sum(1 for x in records if x["company_financial_status"]=="AVAILABLE"),
@@ -83,7 +131,7 @@ def build(output_dir="output"):
           "valuation_multiples_expected":len(records)*len(VALUATIONS),
           "policy":"All listed equity rows are retained. NOT_SOURCED and AWAITING_INPUTS are explicit statuses, never zero values.",
           "official_sources":OFFICIAL_SOURCES}
- (out/"company_data_coverage.json").write_text(json.dumps({"summary":summary,"companies":records},ensure_ascii=False,allow_nan=False),encoding="utf-8")
+ (out/"company_data_coverage.json").write_text(json.dumps(json_safe({"summary":summary,"companies":records}),ensure_ascii=False,allow_nan=False),encoding="utf-8")
  pd.DataFrame([{"symbol":x["symbol"],"company_name":x["company_name"],"company_financial_status":x["company_financial_status"],"financial_coverage_pct":x["financial_coverage_pct"],"valuation_available":sum(v["value"] is not None for v in x["valuation"].values()),"valuation_expected":len(VALUATIONS),"filing_source":x["filing_source"]} for x in records]).to_csv(out/"company_data_coverage.csv",index=False)
  print("COMPANY DATA COVERAGE:",json.dumps(summary))
 if __name__=="__main__":
