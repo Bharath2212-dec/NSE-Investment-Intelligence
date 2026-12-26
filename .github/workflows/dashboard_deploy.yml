@@ -50,7 +50,7 @@ jobs:
       - name: Validate investment app interface
         run: |
           node --check app/app.js
-          python -m unittest tests.test_investment_app -v
+          python tests/test_investment_app.py
 
       - name: Stage lean public website
         run: |
