@@ -10,6 +10,9 @@ on:
       - ".github/workflows/analysis_engine.yml"
       - ".github/workflows/data_engine.yml"
       - "src/build_supply_chain.py"
+      - "src/build_data_coverage.py"
+      - "tests/test_data_coverage.py"
+      - "tests/test_business_dna_graph.py"
       - "src/build_fundamentals.py"
       - "tests/test_fundamentals_calculations.py"
       - "app/**"
@@ -98,6 +101,10 @@ jobs:
           python tests/test_investment_catalogues.py
       - name: Test supply-chain discovery and evidence verification
         run: python -m unittest discover -s tests -p 'test_supply_chain_candidate_quality.py'
+      - name: Test company coverage null handling and Business DNA graph
+        run: |
+          python -m unittest discover -s tests -p 'test_data_coverage.py'
+          python -m unittest discover -s tests -p 'test_business_dna_graph.py'
       - name: Test multi-provider supply-chain search fallback
         run: python -m unittest discover -s tests -p 'test_supply_chain_search_fallback.py'
       - name: Test filing-based financial calculations
