@@ -92,7 +92,7 @@ jobs:
         run: |
           node --check app/app.js
           python tests/test_investment_app.py
-      - name: Test supply-chain discovery and evidence verification
+      - name: Test public investment data catalogue adapters\n        run: |\n          python -m py_compile src/build_investment_catalogues.py\n          python tests/test_investment_catalogues.py\n      - name: Test supply-chain discovery and evidence verification
         run: python -m unittest discover -s tests -p 'test_supply_chain_candidate_quality.py'
       - name: Test multi-provider supply-chain search fallback
         run: python -m unittest discover -s tests -p 'test_supply_chain_search_fallback.py'
