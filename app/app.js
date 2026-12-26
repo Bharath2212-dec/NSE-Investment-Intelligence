@@ -28,3 +28,51 @@ $("#research-run").onclick=()=>{let q=$("#research-company").value.trim();$("#re
 $("#ask-assistant").onclick=()=>{$("#assistant-response").textContent=$("#assistant-question").value.trim()?"AI model is not connected yet. Connect a free/local model or approved provider to answer: "+$("#assistant-question").value.trim():"Type a question first.";};$$(".prompt-chips button").forEach(b=>b.onclick=()=>{$("#assistant-question").value=b.textContent;$("#assistant-question").focus()});
 $$(".periods button").forEach(b=>b.onclick=()=>{$$(".periods button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")});
 document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();$("#global-search").focus()}if(e.key==="Escape")$("#search-results").classList.add("hidden")});
+
+/* Live-source catalogue bridge. All displayed market prices are NSE EOD, never tick-by-tick. */
+const formatINR = value => value==null || value==="" || !Number.isFinite(Number(value)) ? "—" : "₹"+Number(value).toLocaleString("en-IN",{maximumFractionDigits:2});
+const safeText = value => String(value==null?"":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+let coverageRows=[];
+function renderAMFIFunds(rows){
+ const el=$("#fund-grid"); if(!el||!rows.length)return;
+ const list=rows.slice(0,60);
+ el.innerHTML=list.map(x=>'<div class="fund-card"><div class="fund-card-head"><span class="stock-logo">MF</span><div><h3>'+safeText(x.scheme_name)+'</h3><small>'+safeText(x.fund_house||"AMFI scheme")+'</small></div></div><div class="fund-stats"><div><small>Latest published NAV</small><b>'+(x.nav==null?"—":formatINR(x.nav))+'</b></div><div><small>NAV date</small><b>'+safeText(x.nav_date||"—")+'</b></div><div><small>Scheme code</small><b>'+safeText(x.scheme_code)+'</b></div><div><small>Source</small><b>AMFI</b></div></div><a class="text-btn" href="https://www.amfiindia.com/net-asset-value/nav-download" target="_blank" rel="noopener">Verify on AMFI ↗</a></div>').join("");
+ const p=document.createElement("p");p.className="footnote";p.textContent="Official AMFI published NAV catalogue · "+rows.length.toLocaleString("en-IN")+" schemes. NAV is not a return figure, live executable price or recommendation.";
+ const old=el.nextElementSibling;if(old&&old.classList.contains("footnote"))old.remove();el.after(p);
+}
+function renderNSEFilings(rows){
+ let el=$("#research-filings");if(!el)return;
+ if(!rows.length){el.textContent="NSE filing feed unavailable or returned no records in this run. Official filings remain accessible at nseindia.com.";return;}
+ const pick=(x,keys)=>{for(const k of keys){if(x[k]!=null&&String(x[k]).trim())return x[k]}return "—"};
+ el.innerHTML='<div class="panel-head"><div><h3>Recent NSE company filings</h3><p class="muted">Filing discovery only · open the exchange record to inspect source documents.</p></div><span class="pill">'+rows.length+' records</span></div><div class="table-wrap"><table><thead><tr><th>COMPANY / SYMBOL</th><th>PERIOD</th><th>FILING DATE</th><th>DOCUMENT</th></tr></thead><tbody>'+rows.slice(0,30).map(x=>{const name=pick(x,["companyName","company","symbol","sm_name"]);const period=pick(x,["period","periodEnded","period_ended","toDate"]);const date=pick(x,["broadcastDate","broadcast_date","an_dt","filedDate"]);const raw=pick(x,["xbrl","xbrlUrl","xbrl_url","attchmntFile","attachment"]);const url=String(raw).startsWith("http")?String(raw):"";return '<tr><td><b>'+safeText(name)+'</b></td><td>'+safeText(period)+'</td><td>'+safeText(date)+'</td><td>'+(url?'<a class="text-btn" href="'+safeText(url)+'" target="_blank" rel="noopener">Open filing ↗</a>':'NSE filing record')+'</td></tr>'}).join("")+'</tbody></table></div>';
+}
+function showCompanyCoverage(query){
+ const el=$("#research-result");if(!el)return;
+ const q=String(query||"").trim().toUpperCase();
+ const row=coverageRows.find(x=>String(x.symbol||"").toUpperCase()===q)||coverageRows.find(x=>String(x.company_name||"").toUpperCase().includes(q));
+ if(!row){el.textContent="No exact company match in the financial coverage catalogue for "+query+". The NSE universe search remains available; no financial figures have been estimated.";return;}
+ const facts=Object.values(row.financial_facts||{});
+ const available=facts.filter(x=>x.status==="AVAILABLE");
+ const missing=facts.filter(x=>x.status!=="AVAILABLE");
+ const multiples=Object.entries(row.valuation||{});
+ el.innerHTML='<div class="panel-head"><div><h3>'+safeText(row.company_name)+' ('+safeText(row.symbol)+')</h3><p class="muted">Financial filing coverage · '+safeText(row.company_financial_status)+'</p></div><span class="pill">'+safeText(row.financial_coverage_pct)+'% facts</span></div><div class="research-metrics"><div class="panel"><small>FINANCIAL INPUTS</small><b>'+available.length+'/'+facts.length+'</b><span>Reported values available</span></div><div class="panel"><small>VALUATION MULTIPLES</small><b>'+multiples.filter(([,v])=>v.value!=null).length+'/'+multiples.length+'</b><span>Calculable with verified inputs</span></div><div class="panel"><small>MARKET PRICE</small><b>'+formatINR(row.market_price)+'</b><span>'+safeText(row.price_status)+'</span></div><div class="panel"><small>FILING DATE</small><b>'+safeText(row.last_filed_date||"—")+'</b><span>Source date, if supplied</span></div></div><h3>Financial statement input coverage</h3><div class="table-wrap"><table><thead><tr><th>INPUT</th><th>VALUE</th><th>STATUS</th></tr></thead><tbody>'+facts.map(x=>'<tr><td>'+safeText(x.label)+'</td><td>'+(x.value==null?"—":safeText(x.value))+'</td><td>'+safeText(x.status)+'</td></tr>').join("")+'</tbody></table></div><h3>Valuation multiples</h3><div class="table-wrap"><table><thead><tr><th>MULTIPLE</th><th>VALUE</th><th>STATUS</th><th>MISSING INPUTS</th></tr></thead><tbody>'+multiples.map(([k,v])=>'<tr><td>'+safeText(k)+'</td><td>'+(v.value==null?"—":safeText(v.value)+"x")+'</td><td>'+safeText(v.status)+'</td><td>'+safeText((v.missing_inputs||[]).join(", "))+'</td></tr>').join("")+'</tbody></table></div><p class="footnote">Missing figures are not zero. This catalogue reports data coverage; the NSE filings list below links to original exchange disclosures.</p>';
+}
+fetch("../investment_catalogue.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("catalogue HTTP "+r.status);return r.json()}).then(data=>{
+ const live=(data.stocks||[]).filter(x=>x.symbol);
+ if(live.length){
+  demoStocks.splice(0,demoStocks.length,...live.map(x=>({symbol:String(x.symbol),name:x.company_name||x.symbol,price:formatINR(x.close),change:x.day_change_pct==null?"EOD":(Number(x.day_change_pct)>=0?"+":"")+Number(x.day_change_pct).toFixed(2)+"%",up:x.day_change_pct==null?true:Number(x.day_change_pct)>=0,cap:"—",sector:x.sector||"Unclassified",group:"all",logo:String(x.symbol).slice(0,1),data_status:x.data_status||"EOD_NOT_LIVE"})));
+  renderStocks();renderCards();
+  const note=$(".market-status");if(note)note.innerHTML='<i></i> NSE end-of-day data · not live';
+ }
+ const fundsLive=data.mutual_funds||[];
+ if(fundsLive.length)renderAMFIFunds(fundsLive);
+ renderNSEFilings(data.nse_filings||[]);
+ const status=data.sources||{};
+ const noteEl=document.querySelector(".notice div span");
+ if(noteEl)noteEl.textContent="NSE stock values are end-of-day archive data, not live quotes. Mutual-fund NAV comes from AMFI when available. NSE financial results are filing-discovery records; audited statement extraction is a separate step.";
+ const amfiStatus=status.amfi?.status||"UNAVAILABLE";
+ const fundHeading=document.querySelector("#page-funds .section-heading p");
+ if(fundHeading)fundHeading.textContent="AMFI NAV source: "+amfiStatus+" · "+(status.amfi?.records||0)+" schemes";
+}).catch(err=>{console.warn("Investment catalogue unavailable:",err);});
+fetch("../company_data_coverage.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("coverage HTTP "+r.status);return r.json()}).then(data=>{coverageRows=data.companies||[];}).catch(err=>console.warn("Company coverage unavailable:",err));
+$("#research-run").onclick=()=>{const q=$("#research-company").value.trim();if(!q){$("#research-result").textContent="Enter a company name or NSE symbol.";return;}if(coverageRows.length)showCompanyCoverage(q);else $("#research-result").textContent="Company coverage catalogue is not available in this deployment yet. No financial figures are estimated.";};
