@@ -60,6 +60,9 @@ jobs:
       - name: Calculate company financial ratios from reported filings
         run: python src/build_fundamentals.py --input output/global_financials.json --output-dir output
 
+      - name: Build complete NSE company data coverage catalogue
+        run: python src/build_data_coverage.py --output-dir output
+
       - name: Calculate quantitative metrics and history
         run: |
           python src/build_dashboard.py --input output/equities.csv --output-dir output
@@ -81,7 +84,7 @@ jobs:
           for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json supply_chain.html; do
             if [ ! -s "output/$file" ]; then echo "::error::Required analysis output missing or empty: $file"; exit 1; fi
           done
-          for file in global_companies.csv global_directory_status.json global_financials.csv global_financials.json global_financials_status.json fundamentals_data.json fundamentals_calculation_status.json; do
+          for file in global_companies.csv global_directory_status.json global_financials.csv global_financials.json global_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv; do
             if [ ! -s "output/$file" ]; then echo "::error::Global enrichment output missing: $file"; exit 1; fi
           done
           python - <<'PY'
