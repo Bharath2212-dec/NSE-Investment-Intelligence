@@ -82,5 +82,58 @@ class InvestmentCatalogueTests(unittest.TestCase):
             self.assertIsNone(payload["stocks"][0]["volatility"])
             self.assertIsNone(payload["stocks"][0]["details"]["missing"])
 
+    def test_json_safe_normalizes_nested_nan_and_pandas_missing_values(self):
+        value = {
+            "price": float("nan"),
+            "numpy_value": np.float64(np.nan),
+            "missing": pd.NA,
+            "nested": [{"turnover": np.float64(np.inf)}],
+        }
+        cleaned = module.json_safe(value)
+        encoded = json.dumps(cleaned, allow_nan=False)
+        decoded = json.loads(encoded)
+        self.assertIsNone(decoded["price"])
+        self.assertIsNone(decoded["numpy_value"])
+        self.assertIsNone(decoded["missing"])
+        self.assertIsNone(decoded["nested"][0]["turnover"])
+
+    def test_catalogue_build_converts_missing_market_values_to_json_null(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            pd.DataFrame([{
+                "symbol": "TESTCO",
+                "security_name": "Test Company",
+                "instrument_type": "CASH",
+                "asset_class": "Equity",
+                "category": "Main-board equity",
+                "close": np.nan,
+                "sector": np.nan,
+            }]).to_csv(output / "market_universe.csv", index=False)
+            (output / "quant_dashboard_data.json").write_text(
+                json.dumps({"stocks": [{
+                    "symbol": "TESTCO",
+                    "close": 12.5,
+                    "volatility": float("nan"),
+                    "details": {"missing": float("nan")},
+                }]}),
+                encoding="utf-8",
+            )
+
+            with patch.object(module, "make_session", return_value=object()), \
+                 patch.object(module, "fetch_amfi", return_value=([], {
+                     "status": "AVAILABLE", "records": 0, "source": "AMFI"
+                 })), \
+                 patch.object(module, "fetch_nse_filings", return_value=([], {
+                     "status": "UNAVAILABLE", "records": 0, "source": "NSE filings"
+                 })):
+                module.build(output)
+
+            payload = json.loads((output / "investment_catalogue.json").read_text(encoding="utf-8"))
+            json.dumps(payload, allow_nan=False)
+            self.assertEqual(len(payload["stocks"]), 1)
+            self.assertIsNone(payload["stocks"][0]["sector"])
+            self.assertIsNone(payload["stocks"][0]["volatility"])
+            self.assertIsNone(payload["stocks"][0]["details"]["missing"])
+
 if __name__ == "__main__":
     unittest.main()
