@@ -117,6 +117,16 @@ def build(output_dir: str = "output") -> dict[str, Any]:
                 "next_step": "Use the attributed annual-report dataset now; expand missing issuers through issuer-hosted reports and obtain exchange permission before enabling NSE automated XBRL retrieval."
             },
             {
+                "id": "annual_report_documents",
+                "name": "Original issuer annual-report PDFs",
+                "status": "DOCUMENTS_DISCOVERED" if annual_report_document_count else "DISCOVERY_IN_PROGRESS",
+                "detail": "The issuer-report discovery queue scans the full NSE cash-equity universe in batches. Each discovered document retains issuer symbol, title, URL and retrieval status; extracted relationship candidates retain page-level evidence. A missing document is not evidence that no report exists.",
+                "metrics": {"annual_report_documents": annual_report_document_count,
+                            "companies_scanned": int((load_json(out / "supply_chain_discovery_summary.json", {}) or {}).get("companies_scanned") or 0),
+                            "companies_refreshed": int((load_json(out / "supply_chain_discovery_summary.json", {}) or {}).get("companies_refreshed") or 0)},
+                "next_step": "Continue the rolling discovery queue and verify original report links and statement pages before promoting extracted values."
+            },
+            {
                 "id": "sec_data",
                 "name": "SEC issuer / XBRL connector",
                 "status": "CONFIGURATION_REQUIRED" if "CONFIGURATION_REQUIRED" in {sec_directory, sec_financials} else
