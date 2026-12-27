@@ -113,6 +113,8 @@ jobs:
           python tests/test_investment_catalogues.py
       - name: Test supply-chain discovery and evidence verification
         run: python -m unittest discover -s tests -p 'test_supply_chain_candidate_quality.py'
+      - name: Test fast latest-session NSE universe build
+        run: python -m unittest discover -s tests -p 'test_build_universe.py'
       - name: Test company coverage null handling and Business DNA graph
         run: |
           python -m unittest discover -s tests -p 'test_data_coverage.py'
