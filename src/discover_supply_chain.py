@@ -85,6 +85,9 @@ def unwrap_url(href):
     return href
 
 def bootstrap_nse_session(session):
+    if os.environ.get("NSE_DATA_PERMISSION", "").strip().lower() != "approved":
+        print("NSE automated filing API disabled: express written permission is not configured.")
+        return False
     try:
         response = session.get(NSE_HOME, headers=NSE_HEADERS, timeout=15)
         response.raise_for_status()
@@ -514,6 +517,17 @@ def run(output_dir):
     write_csv(BASE / "relationships_candidates.csv", all_candidates, candidate_columns)
     write_csv(BASE / "disclosure_evidence.csv", all_evidence, evidence_columns)
     write_csv(BASE / "discovered_sources.csv", all_sources, source_columns)
+    report_documents = []
+    for row in all_sources:
+        title = clean(row.get("source_title", ""))
+        source_type = clean(row.get("source_type", ""))
+        marker = (source_type + " " + title + " " + clean(row.get("source_url", ""))).lower()
+        if "annual" in marker or "annual_report" in marker:
+            report_documents.append({**row, "document_type": "annual_report"})
+    report_documents = list({(x.get("company_symbol"), x.get("source_url")): x for x in report_documents}.values())
+    (Path(output_dir) / "annual_report_documents.json").write_text(
+        json.dumps({"generated_at_utc": now.isoformat(), "documents": report_documents}, ensure_ascii=False),
+        encoding="utf-8")
     summary = {
         "companies_scanned": len(companies), "companies_refreshed": refreshed, "refresh_limit_per_run": MAX_REFRESH_PER_RUN,
         "documents_discovered": len(all_sources), "annual_report_documents": len(report_documents),\n        "nse_automated_access_permitted": automation_permission_granted(), "candidate_relationships": len(all_candidates),
