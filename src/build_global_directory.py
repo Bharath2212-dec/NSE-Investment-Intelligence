@@ -20,7 +20,7 @@ URLS = [
     "https://www.sec.gov/files/company_tickers.json",
 ]
 CONTACT = os.environ.get("SEC_CONTACT", "").strip()
-CONTACT_VALID = bool(re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", CONTACT))
+CONTACT_VALID = bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", CONTACT))
 HEADERS = {
     "User-Agent": f"NSE Investment Intelligence research contact {CONTACT}",
     "Accept": "application/json",
