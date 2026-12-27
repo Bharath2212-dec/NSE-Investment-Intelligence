@@ -103,13 +103,12 @@ jobs:
           # Unavailable models remain WARN; malformed or missing core models fail CI.
           python src/model_checker.py --output-dir output
           python src/build_integration_status.py --output-dir output
-          # Core NSE analysis outputs are mandatory.
-          # must emit explicit status + schema-correct empty files if unavailable.
+          # Core NSE analysis outputs are mandatory; unavailable optional models are reported by the readiness manifest.
           for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json business_dna_graph.json supply_chain.html; do
             if [ ! -s "output/$file" ]; then echo "::error::Required analysis output missing or empty: $file"; exit 1; fi
           done
           for file in annual_report_financials.json annual_report_financials_status.json annual_report_documents.json nse_financial_facts.json nse_financial_filings.json nse_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv investment_catalogue.json; do
-            if [ ! -s "output/$file" ]; then echo "::error::Global enrichment output missing: $file"; exit 1; fi
+            if [ ! -s "output/$file" ]; then echo "::error::NSE research output missing: $file"; exit 1; fi
           done
           python - <<'PY'
           import json
