@@ -104,12 +104,12 @@ def build(output_dir: str = "output") -> dict[str, Any]:
             {
                 "id": "nse_fundamentals",
                 "name": "NSE company financial statements",
-                "status": "RAW_XBRL_CONNECTED" if nse_xbrl_fact_count else ("SOURCE_BLOCKED" if nse_xbrl_state == "SOURCE_UNAVAILABLE" else "PARTIAL_DATA_PENDING_FIRST_BATCH"),
-                "detail": "Official NSE Integrated Filing XBRL metadata and numeric facts are ingested with filing URLs, contexts and units. Standardised financial-statement mapping and ratio calculations remain a separate validation stage.",
+                "status": "RAW_XBRL_CONNECTED" if nse_xbrl_fact_count else ("PERMISSION_REQUIRED" if nse_xbrl_state == "PERMISSION_REQUIRED" else "SOURCE_BLOCKED" if nse_xbrl_state == "SOURCE_UNAVAILABLE" else "PARTIAL_DATA_PENDING_FIRST_BATCH"),
+                "detail": "NSE terms prohibit systematic automated collection without express written permission. The connector is implemented but stays disabled until the repository secret NSE_DATA_PERMISSION is set to approved after permission is obtained. Standardised metric mapping follows ingestion.",
                 "metrics": {"companies_with_standardised_facts": nse_companies_with_facts, "standardised_fact_records": nse_fact_records,
                             "raw_xbrl_issuers_with_facts": nse_xbrl_issuer_count, "raw_xbrl_numeric_facts": nse_xbrl_fact_count,
                             "nse_issuer_universe": coverage_count},
-                "next_step": "Map NSE issuer-specific XBRL concepts to standard metrics and validate consolidated/standalone periods."
+                "next_step": "Obtain express NSE permission, configure NSE_DATA_PERMISSION=approved, then map issuer-specific XBRL concepts to standard metrics."
             },
             {
                 "id": "sec_data",
