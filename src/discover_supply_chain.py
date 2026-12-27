@@ -84,8 +84,13 @@ def unwrap_url(href):
             return target[0]
     return href
 
+def automation_permission_granted(value=None):
+    configured = os.environ.get("NSE_DATA_PERMISSION", "") if value is None else value
+    return str(configured).strip().lower() == "approved"
+
+
 def bootstrap_nse_session(session):
-    if os.environ.get("NSE_DATA_PERMISSION", "").strip().lower() != "approved":
+    if not automation_permission_granted():
         print("NSE automated filing API disabled: express written permission is not configured.")
         return False
     try:
