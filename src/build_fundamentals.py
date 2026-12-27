@@ -227,7 +227,8 @@ def annual_dataset_company(company):
         return None
     reported = latest.get("reported", {})
     return {
-        "symbol": company.get("symbol"), "company_name": company.get("company_name"),\n        "status": "calculated", "fiscal_year": latest.get("fiscal_year"), "currency": "INR",
+        "symbol": company.get("symbol"), "company_name": company.get("company_name"),
+        "status": "calculated", "fiscal_year": latest.get("fiscal_year"), "currency": "INR",
         "profile": {"data": {"company_name": company.get("company_name"),
                              "sector": company.get("sector"), "industry": company.get("industry")}},
         "key_ratios": {"data": latest.get("ratios", [])},
