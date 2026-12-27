@@ -165,6 +165,11 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
     selected = universe[cursor:cursor + per_run]
     if len(selected) < per_run and cursor:
         selected += universe[:per_run - len(selected)]
+    permission_ok = automation_permission_granted()
+    if not permission_ok:
+        # Do not make requests, advance the rotation cursor, or republish cached
+        # exchange data when the current permission grant is absent.
+        selected = []
     client = None
     bootstrap_error = ""
     if not automation_permission_granted():
@@ -236,11 +241,11 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
             issuer_status.append({"symbol": issuer["symbol"], "status": "SOURCE_BLOCKED_OR_ERROR",
                                   "error": str(exc)[:240]})
         time.sleep(REQUEST_DELAY)
-    next_cursor = (cursor + len(selected)) % max(len(universe), 1)
+    next_cursor = (cursor + len(selected)) % max(len(universe), 1) if permission_ok else cursor
     state_path.write_text(json.dumps({"cursor": next_cursor, "universe_size": len(universe)}))
     # Publish the accumulated cache, not just this run's slice.
     all_facts, filings_index = [], []
-    for cache_path in sorted(CACHE.glob("*.json")):
+    for cache_path in (sorted(CACHE.glob("*.json")) if permission_ok else []):
         if cache_path.name == "cursor.json":
             continue
         try:
@@ -260,7 +265,7 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
     (out / "nse_financial_filings.json").write_text(
         json.dumps(filings_index, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     status = {
-        "status": "available" if facts else "permission_required" if not automation_permission_granted() else "source_unavailable" if failed else "awaiting_first_batch",
+        "status": "available" if facts else "permission_required" if not permission_ok else "source_unavailable" if failed else "awaiting_first_batch",
         "source": "NSE India official Integrated Filing - Financials",
         "source_url": PAGE, "api_endpoint": API, "generated_utc": datetime.now(timezone.utc).isoformat(),
         "nse_equity_universe": len(universe), "cursor_next": next_cursor,
@@ -268,7 +273,7 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
         "issuers_cached_this_run": cached, "issuers_failed_this_run": failed,
         "issuers_with_facts": len({x.get("symbol") for x in facts}),
         "filing_records": len(filings_index), "numeric_xbrl_facts": len(facts),
-        "facts_are_raw": True, "automated_access_permitted": automation_permission_granted(),
+        "facts_are_raw": True, "automated_access_permitted": permission_ok,
         "coverage_note": "Raw numeric XBRL facts retain concept, context, unit, period, filing URL and audit/consolidation metadata. Standardised ratios are not calculated until concepts and statement contexts are mapped and validated.",
         "bse_secondary_source": {"status": "LINK_CATALOGUE_ONLY", "url": BSE_FILINGS_URL,
                                  "note": "BSE official results page registered as a secondary source; no undocumented BSE endpoint is called."},
