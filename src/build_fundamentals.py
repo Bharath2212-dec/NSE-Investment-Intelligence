@@ -188,7 +188,7 @@ def build(input_path="output/global_financials.json", output_dir="output"):
                               "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT",
                               "INTEREST COVERAGE", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN"],
         "valuation_ratios_waiting_for_market_inputs": ["P/E", "EV/EBITDA", "P/B", "P/S"],
-        "coverage_note": "Calculated ratios are available only for issuers with reported input facts. The current SEC facts adapter covers SEC registrants only; this is not global-company coverage.",
+        "coverage_note": "Indian NSE issuers use the attributed CC BY 4.0 annual-report extraction dataset where matched; SEC facts remain a separate source. Annual-report dataset values have no original PDF page citations in this import and must be checked against issuer reports. Flagged years are excluded from ratios; valuation multiples remain null until aligned market inputs exist.",
     }
     payload = {"status": status["status"], "generated_at_utc": status["generated_at_utc"],
                "coverage": status, "companies": companies}
@@ -196,7 +196,7 @@ def build(input_path="output/global_financials.json", output_dir="output"):
         json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     (out / "fundamentals_calculation_status.json").write_text(
         json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"FUNDAMENTALS CALCULATOR: {len(companies)} companies from {len(facts)} filing-linked facts")
+    print(f"FUNDAMENTALS CALCULATOR: {len(companies)} companies; {annual_imported} from annual-report dataset; {len(facts)} SEC filing-linked facts")
 
 
 if __name__ == "__main__":
