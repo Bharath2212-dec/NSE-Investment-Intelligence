@@ -285,6 +285,8 @@ def build(input_path="output/global_financials.json", output_dir="output"):
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "source_facts": len(facts),
         "companies": len(companies),
+        "annual_report_dataset_companies": annual_imported,
+        "annual_report_dataset_commit": annual_payload.get("source_commit") if isinstance(annual_payload, dict) else None,
         "ratios_calculated": ["GROSS MARGIN", "OPERATING MARGIN", "NET MARGIN", "ROA", "ROE", "ROCE",
                               "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT",
                               "INTEREST COVERAGE", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN"],
