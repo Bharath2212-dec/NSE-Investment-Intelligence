@@ -92,11 +92,11 @@ def local_name(tag: str) -> str:
 
 def parse_xbrl(xml_bytes: bytes, filing: dict, issuer: dict) -> list[dict]:
     # NSE may publish the XBRL instance directly or inside a ZIP attachment.
-    if xml_bytes[:2] == b\"PK\":
+    if xml_bytes[:2] == b"PK":
         with zipfile.ZipFile(io.BytesIO(xml_bytes)) as archive:
-            candidates = [n for n in archive.namelist() if n.lower().endswith((\".xml\", \".xbrl\"))]
+            candidates = [n for n in archive.namelist() if n.lower().endswith((".xml", ".xbrl"))]
             if not candidates:
-                raise ValueError(\"XBRL ZIP contains no XML instance\")
+                raise ValueError("XBRL ZIP contains no XML instance")
             xml_bytes = archive.read(candidates[0])
     root = ET.fromstring(xml_bytes)
     contexts = {}
