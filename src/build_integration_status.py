@@ -81,15 +81,6 @@ def build(output_dir: str = "output") -> dict[str, Any]:
     nse_filing_records = int(nse_filings.get("records") or 0) if isinstance(nse_filings, dict) else 0
     amfi_records = int(amfi.get("records") or 0) if isinstance(amfi, dict) else 0
 
-    multiples_populated = 0
-    wanted = {"P/E", "P/B", "P/S", "EV/EBITDA"}
-    for company in companies.values() if isinstance(companies, dict) else []:
-        ratios = company.get("key_ratios", {}).get("data", []) if isinstance(company, dict) else []
-        for row in ratios:
-            if (isinstance(row, dict) and str(row.get("name", "")).upper() in wanted
-                    and row.get("company_value") is not None):
-                multiples_populated += 1
-
     nse_status = str(nse_filings.get("status") or "UNAVAILABLE").upper() if isinstance(nse_filings, dict) else "UNAVAILABLE"
     sec_directory = str(directory_status.get("status") or "unavailable").upper()
     sec_financials = str(facts_status.get("status") or "unavailable").upper()
@@ -119,7 +110,7 @@ def build(output_dir: str = "output") -> dict[str, Any]:
                 "id": "sec_data",
                 "name": "SEC issuer / XBRL connector",
                 "status": "CONFIGURATION_REQUIRED" if "CONFIGURATION_REQUIRED" in {sec_directory, sec_financials} else
-                          "CONNECTED" if facts_count > 0 else "SOURCE_UNAVAILABLE",
+                          "CONNECTED" if sec_facts_count > 0 else "SOURCE_UNAVAILABLE",
                 "detail": "SEC XBRL is a separate source for SEC reporting issuers; it does not cover the full Indian listed-company universe.",
                 "metrics": {"issuer_directory_status": sec_directory, "financials_status": sec_financials,
                             "financial_fact_records": sec_facts_count, "sec_companies_with_facts": sec_company_count},
