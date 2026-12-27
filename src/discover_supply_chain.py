@@ -23,8 +23,8 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; NSEInvestmentIntelligence/1.0; public-disclosure-research)",
     "Accept": "text/html,application/pdf,*/*",
 }
-MAX_REFRESH_PER_RUN = 50
-MAX_PDFS_PER_COMPANY = 3
+MAX_REFRESH_PER_RUN = 75
+MAX_PDFS_PER_COMPANY = 2
 MAX_PDF_BYTES = 30 * 1024 * 1024
 EXTRACTOR_VERSION = 5
 NSE_HOME = "https://www.nseindia.com"
@@ -197,7 +197,7 @@ def search_documents(session, symbol, company_name):
     ]
     for provider, endpoint, params in providers:
         try:
-            response = session.get(endpoint, params=params, timeout=12,
+            response = session.get(endpoint, params=params, timeout=6,
                                    headers={"Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"})
             response.raise_for_status()
             if provider == "duckduckgo":
@@ -327,7 +327,7 @@ def extract_pdf(symbol, company_name, doc, session):
     records = []
     evidence = []
     try:
-        response = session.get(doc["url"], timeout=12, stream=True)
+        response = session.get(doc["url"], timeout=8, stream=True)
         response.raise_for_status()
         content_type = response.headers.get("content-type", "").lower()
         raw = response.raw.read(MAX_PDF_BYTES + 1, decode_content=True)
