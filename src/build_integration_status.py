@@ -176,10 +176,10 @@ def build(output_dir: str = "output") -> dict[str, Any]:
             {
                 "id": "bse_filings",
                 "name": "BSE corporate financial results",
-                "status": "OFFICIAL_SOURCE_IDENTIFIED_MAPPING_REQUIRED",
-                "detail": "BSE publishes financial results and integrated XBRL filings. Automated company-level retrieval needs a verified BSE scrip-code-to-ISIN mapping; no opaque issuer codes are guessed.",
+                "status": "PERMISSION_REQUIRED_AND_MAPPING_REQUIRED",
+                "detail": "BSE publishes financial results and integrated XBRL filings, but its website data is subject to access and redistribution restrictions. No automated collection is enabled without express permission and verified BSE scrip-code-to-ISIN mapping.",
                 "metrics": {"official_results_page": "https://www.bseindia.com/corporates/Comp_Resultsnew.aspx", "automated_records": 0},
-                "next_step": "Connect verified BSE scrip master mapping, then retrieve and parse company filing attachments under the exchange access terms."
+                "next_step": "Obtain written BSE data permission or a suitable licence, then connect a verified BSE scrip master mapping and filing adapter."
             },
             {
                 "id": "amfi",
