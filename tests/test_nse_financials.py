@@ -1,8 +1,15 @@
 import unittest
-from src.build_nse_financials import filing_rows, local_name, parse_xbrl
+from unittest.mock import patch
+from src.build_nse_financials import automation_permission_granted, filing_rows, local_name, parse_xbrl
 
 
 class NSEFinancialXbrlTests(unittest.TestCase):
+    def test_automated_nse_access_requires_explicit_permission(self):
+        with patch.dict("os.environ", {"NSE_DATA_PERMISSION": ""}):
+            self.assertFalse(automation_permission_granted())
+        self.assertTrue(automation_permission_granted("approved"))
+        self.assertFalse(automation_permission_granted("yes"))
+
     def test_filing_rows_extracts_data(self):
         self.assertEqual(filing_rows({"data": [{"symbol": "ABC"}], "totalCount": 1}),
                          [{"symbol": "ABC"}])
