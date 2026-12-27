@@ -111,7 +111,8 @@ def build(output_dir: str = "output") -> dict[str, Any]:
                 "name": "NSE company financial statements",
                 "status": "CONNECTOR_PENDING" if nse_companies_with_facts == 0 else "PARTIAL_DATA",
                 "detail": "Statement extraction is not connected for the NSE issuer universe. Company filings must be parsed with period, units, source URL and page-level provenance.",
-                "metrics": {"companies_with_reported_facts": nse_companies_with_facts, "financial_fact_records": nse_fact_records,\n                            "nse_issuer_universe": coverage_count},
+                "metrics": {"companies_with_reported_facts": nse_companies_with_facts, "financial_fact_records": nse_fact_records,
+                            "nse_issuer_universe": coverage_count},
                 "next_step": "Connect NSE and issuer annual/quarterly report adapters."
             },
             {
