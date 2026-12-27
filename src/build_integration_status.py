@@ -174,6 +174,14 @@ def build(output_dir: str = "output") -> dict[str, Any]:
                 "next_step": "Connect an accessible official filings source and retain document-level provenance."
             },
             {
+                "id": "bse_filings",
+                "name": "BSE corporate financial results",
+                "status": "OFFICIAL_SOURCE_IDENTIFIED_MAPPING_REQUIRED",
+                "detail": "BSE publishes financial results and integrated XBRL filings. Automated company-level retrieval needs a verified BSE scrip-code-to-ISIN mapping; no opaque issuer codes are guessed.",
+                "metrics": {"official_results_page": "https://www.bseindia.com/corporates/Comp_Resultsnew.aspx", "automated_records": 0},
+                "next_step": "Connect verified BSE scrip master mapping, then retrieve and parse company filing attachments under the exchange access terms."
+            },
+            {
                 "id": "amfi",
                 "name": "Mutual-fund NAV catalogue",
                 "status": str(amfi.get("status") or "UNAVAILABLE").upper() if isinstance(amfi, dict) else "UNAVAILABLE",
