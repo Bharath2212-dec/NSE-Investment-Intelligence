@@ -50,9 +50,9 @@ class BuildUniversePerformanceTests(unittest.TestCase):
 
             universe = pd.read_csv(out / "market_universe.csv")
             self.assertEqual(universe["symbol"].tolist(), ["RELIANCE"])
-            # Only the latest-session rows may reach the remaining row-wise
-            # classification; the 1,200 historical rows must be skipped first.
-            self.assertEqual(apply_lengths, [2])
+            # Only the valid latest-session row reaches row-wise classification;
+            # historical rows and the dummy latest-session row are excluded first.
+            self.assertEqual(apply_lengths, [1])
 
 
 if __name__ == "__main__":
