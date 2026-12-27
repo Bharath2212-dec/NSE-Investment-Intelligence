@@ -530,7 +530,8 @@ def run(output_dir):
         encoding="utf-8")
     summary = {
         "companies_scanned": len(companies), "companies_refreshed": refreshed, "refresh_limit_per_run": MAX_REFRESH_PER_RUN,
-        "documents_discovered": len(all_sources), "annual_report_documents": len(report_documents),\n        "nse_automated_access_permitted": automation_permission_granted(), "candidate_relationships": len(all_candidates),
+        "documents_discovered": len(all_sources), "annual_report_documents": len(report_documents),
+        "nse_automated_access_permitted": automation_permission_granted(), "candidate_relationships": len(all_candidates),
         "evidence_pages": len(all_evidence), "discovery_cache_symbols": len(cache),
         "generated_at_utc": now.isoformat(),
         "universe_method": "All distinct active NSE cash-market company symbols in eligible equity series are included, ordered A-Z; ETFs and derivatives are excluded from issuer-company coverage.",
