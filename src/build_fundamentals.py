@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Calculate transparent company ratios from SEC facts and annual-report statements.
+"""Calculate transparent company ratios from NSE annual-report statements.
 
-Input facts are never fabricated. A ratio is emitted only when its required
-reported inputs are present, compatible and non-zero. Market valuation ratios
-remain unavailable until a point-in-time market price and share/capitalisation
-data source is connected.
+Reported values are imported from the attributed NSE issuer dataset. Ratios
+are calculated only when the required reported inputs are available and pass
+the source quality checks. Market valuation ratios remain unavailable until
+point-in-time NSE market prices and aligned share/capitalisation inputs exist.
 """
 from __future__ import annotations
 
@@ -254,22 +254,10 @@ def annual_dataset_company(company):
     }
 
 
-def build(input_path="output/global_financials.json", output_dir="output"):
+def build(output_dir="output"):
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    source = Path(input_path)
-    facts = json.loads(source.read_text(encoding="utf-8")) if source.exists() else []
-    grouped = defaultdict(list)
-    for fact in facts:
-        ticker = str(fact.get("ticker") or "").strip().upper()
-        key = ticker or str(fact.get("cik") or "").strip()
-        if key:
-            grouped[key].append(fact)
     companies = {}
-    for key, rows in grouped.items():
-        calculated = calculate_company(rows)
-        if calculated:
-            companies[key] = calculated
     annual_path = out / "annual_report_financials.json"
     annual_payload = json.loads(annual_path.read_text(encoding="utf-8")) if annual_path.exists() else {}
     annual_companies = annual_payload.get("companies", {}) if isinstance(annual_payload, dict) else {}
@@ -284,7 +272,7 @@ def build(input_path="output/global_financials.json", output_dir="output"):
     status = {
         "status": "available" if companies else "unavailable",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source_facts": len(facts),
+        "source_facts": 0,
         "companies": len(companies),
         "annual_report_dataset_companies": annual_imported,
         "annual_report_dataset_commit": annual_payload.get("source_commit") if isinstance(annual_payload, dict) else None,
@@ -292,7 +280,7 @@ def build(input_path="output/global_financials.json", output_dir="output"):
                               "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT",
                               "INTEREST COVERAGE", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN"],
         "valuation_ratios_waiting_for_market_inputs": ["P/E", "EV/EBITDA", "P/B", "P/S"],
-        "coverage_note": "Indian NSE issuers use the attributed CC BY 4.0 annual-report extraction dataset where matched; SEC facts remain a separate source. Annual-report dataset values have no original PDF page citations in this import and must be checked against issuer reports. Flagged years are excluded from ratios; valuation multiples remain null until aligned market inputs exist.",
+        "coverage_note": "NSE issuers use the attributed CC BY 4.0 annual-report extraction dataset where matched. Imported values do not include original PDF page citations in this pipeline and should be checked against issuer reports. Flagged years are excluded from ratios; valuation multiples remain null until aligned NSE market inputs exist.",
     }
     payload = {"status": status["status"], "generated_at_utc": status["generated_at_utc"],
                "coverage": status, "companies": companies}
@@ -300,12 +288,11 @@ def build(input_path="output/global_financials.json", output_dir="output"):
         json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     (out / "fundamentals_calculation_status.json").write_text(
         json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"FUNDAMENTALS CALCULATOR: {len(companies)} companies; {annual_imported} from annual-report dataset; {len(facts)} SEC filing-linked facts")
+    print(f"NSE FUNDAMENTALS CALCULATOR: {len(companies)} companies; {annual_imported} from attributed NSE annual-report dataset")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", default="output/global_financials.json")
     parser.add_argument("--output-dir", default="output")
     args = parser.parse_args()
-    build(args.input, args.output_dir)
+    build(args.output_dir)
