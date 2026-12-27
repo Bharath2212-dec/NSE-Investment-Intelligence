@@ -87,6 +87,8 @@ jobs:
         run: python src/build_investment_catalogues.py --output-dir output
 
       - name: Discover company reports and extract supply-chain evidence
+        env:
+          NSE_DATA_PERMISSION: ${{ secrets.NSE_DATA_PERMISSION }}
         run: python src/discover_supply_chain.py --output-dir output
 
       - name: Build company supply-chain intelligence
