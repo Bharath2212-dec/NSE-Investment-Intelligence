@@ -1,69 +1,79 @@
 import unittest
 
-from src.build_fundamentals import calculate_company, safe_div
+from src.build_fundamentals import annual_dataset_company, safe_div
 
 
-class FundamentalsCalculationTests(unittest.TestCase):
-    def setUp(self):
-        self.facts = []
-        rows = {
-            "2023": {
-                "revenue": 1000, "gross_profit": 400, "operating_income": 180,
-                "net_income": 100, "total_assets": 800, "shareholders_equity": 400,
-                "current_assets": 300, "current_liabilities": 150,
-                "cash_and_equivalents": 50, "inventory": 60,
-                "short_term_debt": 40, "long_term_debt": 160,
-                "interest_expense": 20, "operating_cash_flow": 130,
-                "capital_expenditure": -30,
-            },
-            "2024": {
-                "revenue": 1200, "gross_profit": 480, "operating_income": 240,
-                "net_income": 144, "total_assets": 1000, "shareholders_equity": 500,
-                "current_assets": 360, "current_liabilities": 180,
-                "cash_and_equivalents": 70, "inventory": 80,
-                "short_term_debt": 50, "long_term_debt": 150,
-                "interest_expense": 24, "operating_cash_flow": 190,
-                "capital_expenditure": -40,
-            },
-        }
-        for year, metrics in rows.items():
-            for metric, value in metrics.items():
-                self.facts.append({
-                    "metric": metric, "value": value, "fiscal_year": year,
-                    "frame_year": int(year), "filed_date": year + "-03-01",
-                    "ticker": "TEST", "unit": "USD", "filing_url": "https://example.com/filing",
-                })
-
+class NSEFundamentalsCalculationTests(unittest.TestCase):
     def test_safe_division_rejects_zero_and_missing(self):
         self.assertIsNone(safe_div(10, 0))
         self.assertIsNone(safe_div(None, 2))
         self.assertEqual(safe_div(10, 2), 5)
 
-    def test_calculates_reported_financial_ratios(self):
-        result = calculate_company(self.facts)
+    def test_calculates_ratios_from_nse_annual_report_records(self):
+        company = {
+            "symbol": "TEST",
+            "company_name": "Test NSE Limited",
+            "source": "NSE annual-report dataset",
+            "source_url": "https://example.com/annual-report-data",
+            "dataset_license": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "methodology_url": "https://example.com/methodology",
+            "bases": {
+                "consolidated": {
+                    "records": [
+                        {
+                            "fiscal_year_end": 2023, "fiscal_year": "FY2022-23",
+                            "reported_unit": "INR crore except EPS as printed",
+                            "use_for_ratios": True, "quality": "UNFLAGGED",
+                            "reported": {"revenue": 1000, "profit": 100, "pbt": 130,
+                                         "assets": 800, "equity": 400, "cfo": 120, "eps": 10},
+                        },
+                        {
+                            "fiscal_year_end": 2024, "fiscal_year": "FY2023-24",
+                            "reported_unit": "INR crore except EPS as printed",
+                            "use_for_ratios": True, "quality": "UNFLAGGED",
+                            "reported": {"revenue": 1200, "profit": 144, "pbt": 180,
+                                         "assets": 1000, "equity": 500, "cfo": 190, "eps": 14.4},
+                        },
+                    ]
+                }
+            },
+        }
+        result = annual_dataset_company(company)
         self.assertEqual(result["status"], "calculated")
+        self.assertEqual(result["symbol"], "TEST")
+        self.assertEqual(result["selected_statement_basis"], "consolidated")
         ratios = {r["name"]: r for r in result["key_ratios"]["data"]}
-        self.assertAlmostEqual(ratios["GROSS MARGIN"]["company_value"], 40.0)
-        self.assertAlmostEqual(ratios["OPERATING MARGIN"]["company_value"], 20.0)
         self.assertAlmostEqual(ratios["NET MARGIN"]["company_value"], 12.0)
-        self.assertAlmostEqual(ratios["ROE"]["company_value"], 144 / 450 * 100)
-        self.assertAlmostEqual(ratios["CURRENT RATIO"]["company_value"], 2.0)
-        self.assertAlmostEqual(ratios["DEBT / EQUITY"]["company_value"], 0.4)
-        self.assertAlmostEqual(ratios["FREE CASH FLOW"]["company_value"], 150)
-        self.assertAlmostEqual(ratios["FCF MARGIN"]["company_value"], 12.5)
+        self.assertAlmostEqual(ratios["ROA"]["company_value"], 14.4)
+        self.assertAlmostEqual(ratios["ROE"]["company_value"], 28.8)
+        self.assertAlmostEqual(ratios["REVENUE GROWTH"]["company_value"], 20.0)
+        self.assertEqual(result["dataset_license"], "CC BY 4.0")
 
-    def test_market_valuation_is_not_fabricated(self):
-        result = calculate_company(self.facts)
-        ratios = {r["name"]: r for r in result["key_ratios"]["data"]}
-        for name in ("P/E", "EV/EBITDA", "P/B", "P/S"):
-            self.assertIsNone(ratios[name]["company_value"])
-            self.assertEqual(ratios[name]["calculation_status"], "insufficient_reported_inputs")
-
-    def test_missing_prior_year_does_not_invent_average_balance_ratios(self):
-        result = calculate_company(self.facts[-15:])
-        ratios = {r["name"]: r for r in result["key_ratios"]["data"]}
-        self.assertIsNone(ratios["ROE"]["company_value"])
-        self.assertIsNone(ratios["ROA"]["company_value"])
+    def test_flagged_latest_year_is_not_used_for_ratios(self):
+        company = {
+            "symbol": "TEST",
+            "company_name": "Test NSE Limited",
+            "bases": {
+                "consolidated": {
+                    "records": [
+                        {
+                            "fiscal_year_end": 2023, "fiscal_year": "FY2022-23",
+                            "use_for_ratios": True, "quality": "UNFLAGGED",
+                            "reported": {"revenue": 1000, "profit": 100, "assets": 800, "equity": 400},
+                        },
+                        {
+                            "fiscal_year_end": 2024, "fiscal_year": "FY2023-24",
+                            "use_for_ratios": False, "quality": "FLAGGED_SCALE_OUTLIER",
+                            "reported": {"revenue": 1200000, "profit": 144000, "assets": 1000000, "equity": 500000},
+                        },
+                    ]
+                }
+            },
+        }
+        result = annual_dataset_company(company)
+        self.assertEqual(result["fiscal_year"], "2023")
+        self.assertEqual(result["latest_source_record_quality"], "UNFLAGGED")
 
 
 if __name__ == "__main__":
