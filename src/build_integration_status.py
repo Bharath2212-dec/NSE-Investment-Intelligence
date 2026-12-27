@@ -36,7 +36,9 @@ def build(output_dir: str = "output") -> dict[str, Any]:
     fundamentals = load_json(out / "fundamentals_data.json", {}) or {}
     facts_status = load_json(out / "global_financials_status.json", {}) or {}
     directory_status = load_json(out / "global_directory_status.json", {}) or {}
-    nse_xbrl_status = load_json(out / "nse_financials_status.json", {}) or {}\n    annual_report_status = load_json(out / "annual_report_financials_status.json", {}) or {}\n    annual_report_docs = load_json(out / "annual_report_documents.json", {}) or {}
+    nse_xbrl_status = load_json(out / "nse_financials_status.json", {}) or {}
+    annual_report_status = load_json(out / "annual_report_financials_status.json", {}) or {}
+    annual_report_docs = load_json(out / "annual_report_documents.json", {}) or {}
     graph = load_json(out / "business_dna_graph.json", {}) or {}
     supply = load_json(out / "supply_chain_data.json", {}) or {}
 
@@ -84,7 +86,10 @@ def build(output_dir: str = "output") -> dict[str, Any]:
 
     nse_status = str(nse_filings.get("status") or "UNAVAILABLE").upper() if isinstance(nse_filings, dict) else "UNAVAILABLE"
     nse_xbrl_state = str(nse_xbrl_status.get("status") or "NOT_RUN").upper()
-    nse_xbrl_fact_count = int(nse_xbrl_status.get("numeric_xbrl_facts") or 0)\n    annual_report_companies = int(annual_report_status.get("companies_imported") or 0)\n    annual_report_records = int(annual_report_status.get("company_year_basis_records") or 0)\n    annual_report_document_count = count_rows(annual_report_docs, ("documents",))
+    nse_xbrl_fact_count = int(nse_xbrl_status.get("numeric_xbrl_facts") or 0)
+    annual_report_companies = int(annual_report_status.get("companies_imported") or 0)
+    annual_report_records = int(annual_report_status.get("company_year_basis_records") or 0)
+    annual_report_document_count = count_rows(annual_report_docs, ("documents",))
     nse_xbrl_issuer_count = int(nse_xbrl_status.get("issuers_with_facts") or 0)
     sec_directory = str(directory_status.get("status") or "unavailable").upper()
     sec_financials = str(facts_status.get("status") or "unavailable").upper()
