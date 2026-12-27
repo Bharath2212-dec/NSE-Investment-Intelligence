@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Calculate transparent company financial ratios from filing-linked reported facts.
+"""Calculate transparent company ratios from SEC facts and annual-report statements.
 
 Input facts are never fabricated. A ratio is emitted only when its required
 reported inputs are present, compatible and non-zero. Market valuation ratios
@@ -163,6 +163,97 @@ def calculate_company(facts):
     }
 
 
+
+def annual_dataset_company(company):
+    """Convert extracted annual-report statements into the terminal fundamentals schema."""
+    bases = company.get("bases", {}) if isinstance(company, dict) else {}
+    preferred = "consolidated" if "consolidated" in bases else "standalone"
+    if not any(r.get("use_for_ratios") for r in bases.get(preferred, {}).get("records", [])):
+        alternate = "standalone" if preferred == "consolidated" else "consolidated"
+        if any(r.get("use_for_ratios") for r in bases.get(alternate, {}).get("records", [])):
+            preferred = alternate
+    history_by_basis = {}
+    for basis, data in bases.items():
+        history, previous, previous_year = [], None, None
+        for record in (data.get("records", []) if isinstance(data, dict) else []):
+            reported = record.get("reported", {}) or {}
+            revenue = number(reported.get("revenue"))
+            profit = number(reported.get("profit"))
+            assets = number(reported.get("assets"))
+            equity = number(reported.get("equity"))
+            safe = record.get("use_for_ratios") is True
+            year = int(record.get("fiscal_year_end") or 0)
+            def pct(n, d):
+                value = safe_div(n, d)
+                return value * 100 if value is not None else None
+            consecutive = previous_year is not None and year == previous_year + 1
+            ratios = [
+                ratio("NET MARGIN", pct(profit, revenue),
+                      formula="Net profit / revenue × 100", inputs=["profit", "revenue"]),
+                ratio("ROA", pct(profit, assets),
+                      formula="Net profit / year-end total assets × 100 (source dataset methodology)",
+                      inputs=["profit", "assets"]),
+                ratio("ROE", pct(profit, equity),
+                      formula="Net profit / year-end total equity × 100 (source dataset methodology)",
+                      inputs=["profit", "equity"]),
+                ratio("EQUITY / ASSETS", pct(equity, assets),
+                      formula="Year-end total equity / total assets × 100", inputs=["equity", "assets"]),
+                ratio("REVENUE GROWTH",
+                      pct(revenue - number(previous.get("revenue")), number(previous.get("revenue")))
+                      if safe and revenue is not None and consecutive and previous
+                      and number(previous.get("revenue")) not in (None, 0) else None,
+                      formula="Revenue change / immediately prior-year revenue × 100",
+                      inputs=["revenue (current and immediately prior year)"]),
+            ]
+            if not safe:
+                ratios = [ratio(x["name"], None, unit=x["unit"], formula=x["formula"], inputs=x["inputs"])
+                          for x in ratios]
+            history.append({
+                "fiscal_year": str(year), "fiscal_year_label": record.get("fiscal_year"),
+                "basis": basis, "currency": "INR",
+                "unit": record.get("reported_unit", "INR crore except EPS as printed"),
+                "reported": reported, "ratios": ratios,
+                "quality": record.get("quality", "UNKNOWN"), "filed_date": "",
+                "source": company.get("source"), "source_url": company.get("source_url"),
+                "original_pdf_url": None,
+            })
+            if safe:
+                previous, previous_year = reported, year
+        history_by_basis[basis] = history
+    chosen = history_by_basis.get(preferred, [])
+    valid = [x for x in chosen if x.get("quality") == "UNFLAGGED"]
+    latest = valid[-1] if valid else None
+    if latest is None:
+        return None
+    reported = latest.get("reported", {})
+    return {
+        "symbol": company.get("symbol"), "company_name": company.get("company_name"),
+        "status": "calculated", "fiscal_year": latest.get("fiscal_year"), "currency": "INR",
+        "profile": {"data": {"company_name": company.get("company_name"),
+                             "sector": company.get("sector"), "industry": company.get("industry")}},
+        "key_ratios": {"data": latest.get("ratios", [])},
+        "annual_history": chosen, "annual_history_by_basis": history_by_basis,
+        "reported_facts": {
+            "revenue": number(reported.get("revenue")),
+            "net_income": number(reported.get("profit")),
+            "profit_before_tax": number(reported.get("pbt")),
+            "total_assets": number(reported.get("assets")),
+            "shareholders_equity": number(reported.get("equity")),
+            "operating_cash_flow": number(reported.get("cfo")),
+            "eps": number(reported.get("eps")),
+        },
+        "source": company.get("source"), "source_url": company.get("source_url"), "filed_date": "",
+        "dataset_license": company.get("dataset_license"),
+        "dataset_license_url": company.get("license_url"),
+        "dataset_methodology_url": company.get("methodology_url"),
+        "data_quality": "EXTRACTED_DATASET_UNVERIFIED_AGAINST_PDF_IN_THIS_PIPELINE",
+        "selected_statement_basis": preferred,
+        "latest_unflagged_fiscal_year": latest.get("fiscal_year"),
+        "latest_source_record_quality": latest.get("quality"),
+        "methodology": "Annual-report values are INR crore except EPS as printed. Flagged scale-outlier years are excluded from ratios. ROA/ROE use year-end balances. Market multiples remain null without aligned market inputs.",
+    }
+
+
 def build(input_path="output/global_financials.json", output_dir="output"):
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -179,16 +270,29 @@ def build(input_path="output/global_financials.json", output_dir="output"):
         calculated = calculate_company(rows)
         if calculated:
             companies[key] = calculated
+    annual_path = out / "annual_report_financials.json"
+    annual_payload = json.loads(annual_path.read_text(encoding="utf-8")) if annual_path.exists() else {}
+    annual_companies = annual_payload.get("companies", {}) if isinstance(annual_payload, dict) else {}
+    annual_imported = 0
+    for symbol, company in annual_companies.items():
+        converted = annual_dataset_company(company)
+        if converted:
+            if symbol in companies:
+                converted["sec_data"] = companies[symbol]
+            companies[symbol] = converted
+            annual_imported += 1
     status = {
         "status": "available" if companies else "unavailable",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "source_facts": len(facts),
         "companies": len(companies),
+        "annual_report_dataset_companies": annual_imported,
+        "annual_report_dataset_commit": annual_payload.get("source_commit") if isinstance(annual_payload, dict) else None,
         "ratios_calculated": ["GROSS MARGIN", "OPERATING MARGIN", "NET MARGIN", "ROA", "ROE", "ROCE",
                               "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT",
                               "INTEREST COVERAGE", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN"],
         "valuation_ratios_waiting_for_market_inputs": ["P/E", "EV/EBITDA", "P/B", "P/S"],
-        "coverage_note": "Calculated ratios are available only for issuers with reported input facts. The current SEC facts adapter covers SEC registrants only; this is not global-company coverage.",
+        "coverage_note": "Indian NSE issuers use the attributed CC BY 4.0 annual-report extraction dataset where matched; SEC facts remain a separate source. Annual-report dataset values have no original PDF page citations in this import and must be checked against issuer reports. Flagged years are excluded from ratios; valuation multiples remain null until aligned market inputs exist.",
     }
     payload = {"status": status["status"], "generated_at_utc": status["generated_at_utc"],
                "coverage": status, "companies": companies}
@@ -196,7 +300,7 @@ def build(input_path="output/global_financials.json", output_dir="output"):
         json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     (out / "fundamentals_calculation_status.json").write_text(
         json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"FUNDAMENTALS CALCULATOR: {len(companies)} companies from {len(facts)} filing-linked facts")
+    print(f"FUNDAMENTALS CALCULATOR: {len(companies)} companies; {annual_imported} from annual-report dataset; {len(facts)} SEC filing-linked facts")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -25,7 +26,7 @@ HEADERS = {
 MAX_REFRESH_PER_RUN = 50
 MAX_PDFS_PER_COMPANY = 3
 MAX_PDF_BYTES = 30 * 1024 * 1024
-EXTRACTOR_VERSION = 4
+EXTRACTOR_VERSION = 5
 NSE_HOME = "https://www.nseindia.com"
 NSE_ANNUAL_REPORT_API = "https://www.nseindia.com/api/annual-reports"
 NSE_BRSR_API = "https://www.nseindia.com/api/corporate-filings-business-sustainability-reports"
@@ -84,6 +85,9 @@ def unwrap_url(href):
     return href
 
 def bootstrap_nse_session(session):
+    if os.environ.get("NSE_DATA_PERMISSION", "").strip().lower() != "approved":
+        print("NSE automated filing API disabled: express written permission is not configured.")
+        return False
     try:
         response = session.get(NSE_HOME, headers=NSE_HEADERS, timeout=15)
         response.raise_for_status()
@@ -513,13 +517,25 @@ def run(output_dir):
     write_csv(BASE / "relationships_candidates.csv", all_candidates, candidate_columns)
     write_csv(BASE / "disclosure_evidence.csv", all_evidence, evidence_columns)
     write_csv(BASE / "discovered_sources.csv", all_sources, source_columns)
+    report_documents = []
+    for row in all_sources:
+        title = clean(row.get("source_title", ""))
+        source_type = clean(row.get("source_type", ""))
+        marker = (source_type + " " + title + " " + clean(row.get("source_url", ""))).lower()
+        if "annual" in marker or "annual_report" in marker:
+            report_documents.append({**row, "document_type": "annual_report"})
+    report_documents = list({(x.get("company_symbol"), x.get("source_url")): x for x in report_documents}.values())
+    (Path(output_dir) / "annual_report_documents.json").write_text(
+        json.dumps({"generated_at_utc": now.isoformat(), "documents": report_documents}, ensure_ascii=False),
+        encoding="utf-8")
     summary = {
         "companies_scanned": len(companies), "companies_refreshed": refreshed, "refresh_limit_per_run": MAX_REFRESH_PER_RUN,
-        "documents_discovered": len(all_sources), "candidate_relationships": len(all_candidates),
+        "documents_discovered": len(all_sources), "annual_report_documents": len(report_documents),
+        "nse_automated_access_permitted": automation_permission_granted(), "candidate_relationships": len(all_candidates),
         "evidence_pages": len(all_evidence), "discovery_cache_symbols": len(cache),
         "generated_at_utc": now.isoformat(),
         "universe_method": "All distinct active NSE cash-market company symbols in eligible equity series are included, ordered A-Z; ETFs and derivatives are excluded from issuer-company coverage.",
-        "source_method": "Official NSE annual-report and BRSR filing APIs are attempted first; DuckDuckGo HTML and Bing RSS are independent public search fallbacks. Retrieved PDFs are parsed and every candidate retains page-level evidence.",
+        "source_method": "Official NSE annual-report and BRSR filing APIs are used only after the NSE_DATA_PERMISSION secret confirms express written permission; otherwise issuer-report discovery uses public search fallbacks. Retrieved PDFs are parsed and every candidate retains page-level evidence.",
         "method_note": "The discovery queue covers the full NSE company universe in batches. Annual reports and BRSR documents are extracted into evidence-linked candidates. A candidate is not a verified relationship until its cited disclosure is reviewed; aggregate concentration metrics are not converted into invented counterparty names."
     }
     Path(output_dir).mkdir(parents=True, exist_ok=True)
