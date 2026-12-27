@@ -40,8 +40,8 @@ def build(output_dir: str = "output") -> dict[str, Any]:
     supply = load_json(out / "supply_chain_data.json", {}) or {}
 
     companies = fundamentals.get("companies", {}) if isinstance(fundamentals, dict) else {}
-    company_count = len(companies) if isinstance(companies, dict) else 0
-    facts_count = int(facts_status.get("records") or 0)
+    sec_company_count = len(companies) if isinstance(companies, dict) else 0
+    sec_facts_count = int(facts_status.get("records") or 0)
     graph_nodes = graph.get("nodes", []) if isinstance(graph, dict) else []
     graph_edges = graph.get("edges", []) if isinstance(graph, dict) else []
     candidates = graph.get("unverified_candidates", []) if isinstance(graph, dict) else []
@@ -51,16 +51,29 @@ def build(output_dir: str = "output") -> dict[str, Any]:
     coverage_companies = coverage.get("companies", []) if isinstance(coverage, dict) else []
     coverage_count = len(coverage_companies) if isinstance(coverage_companies, list) else 0
 
-    ratio_count = 0
+    # Count NSE financial facts from the NSE coverage catalogue, not from SEC
+    # registrants whose tickers may happen to match an Indian listed symbol.
+    nse_companies_with_facts = 0
+    nse_fact_records = 0
+    nse_multiples_populated = 0
     classification_count = 0
-    for company in companies.values() if isinstance(companies, dict) else []:
-        ratios = company.get("key_ratios", {}).get("data", []) if isinstance(company, dict) else []
-        ratio_count += sum(1 for row in ratios if isinstance(row, dict)
-                           and row.get("company_value") is not None)
     if isinstance(coverage_companies, list):
-        classification_count = sum(1 for row in coverage_companies if isinstance(row, dict)
-                                   and row.get("classification_verified") is True
-                                   and row.get("sector") and row.get("industry"))
+        for row in coverage_companies:
+            if not isinstance(row, dict):
+                continue
+            facts = row.get("financial_facts", {})
+            if isinstance(facts, dict):
+                available = sum(1 for item in facts.values() if isinstance(item, dict)
+                                and item.get("status") == "AVAILABLE" and item.get("value") is not None)
+                nse_fact_records += available
+                if available:
+                    nse_companies_with_facts += 1
+            multiples = row.get("valuation", {})
+            if isinstance(multiples, dict):
+                nse_multiples_populated += sum(1 for item in multiples.values()
+                    if isinstance(item, dict) and item.get("value") is not None)
+            if row.get("classification_verified") is True and row.get("sector") and row.get("industry"):
+                classification_count += 1
 
     sources = catalogue.get("sources", {}) if isinstance(catalogue, dict) else {}
     nse_filings = sources.get("nse_filings", {}) if isinstance(sources, dict) else {}
@@ -96,9 +109,9 @@ def build(output_dir: str = "output") -> dict[str, Any]:
             {
                 "id": "nse_fundamentals",
                 "name": "NSE company financial statements",
-                "status": "CONNECTOR_PENDING" if company_count == 0 else "PARTIAL_DATA",
+                "status": "CONNECTOR_PENDING" if nse_companies_with_facts == 0 else "PARTIAL_DATA",
                 "detail": "Statement extraction is not connected for the NSE issuer universe. Company filings must be parsed with period, units, source URL and page-level provenance.",
-                "metrics": {"companies_with_calculated_facts": company_count, "financial_fact_records": facts_count},
+                "metrics": {"companies_with_reported_facts": nse_companies_with_facts, "financial_fact_records": nse_fact_records,\n                            "nse_issuer_universe": coverage_count},
                 "next_step": "Connect NSE and issuer annual/quarterly report adapters."
             },
             {
@@ -108,15 +121,15 @@ def build(output_dir: str = "output") -> dict[str, Any]:
                           "CONNECTED" if facts_count > 0 else "SOURCE_UNAVAILABLE",
                 "detail": "SEC XBRL is a separate source for SEC reporting issuers; it does not cover the full Indian listed-company universe.",
                 "metrics": {"issuer_directory_status": sec_directory, "financials_status": sec_financials,
-                            "financial_fact_records": facts_count},
+                            "financial_fact_records": sec_facts_count, "sec_companies_with_facts": sec_company_count},
                 "next_step": "Configure a valid SEC_CONTACT repository secret and confirm access; use NSE/company disclosures for Indian filings."
             },
             {
                 "id": "valuation",
                 "name": "P/E, P/B, P/S and EV/EBITDA",
-                "status": "INPUTS_PENDING" if multiples_populated == 0 else "PARTIAL_DATA",
+                "status": "INPUTS_PENDING" if nse_multiples_populated == 0 else "PARTIAL_DATA",
                 "detail": "Calculation functions are deployed. Multiples remain blank until price, EPS, book value, sales and EV/EBITDA inputs are verified and date-aligned.",
-                "metrics": {"populated_multiples": multiples_populated, "companies_with_facts": company_count},
+                "metrics": {"populated_multiples": nse_multiples_populated, "companies_with_reported_facts": nse_companies_with_facts},
                 "next_step": "Connect reported statements, point-in-time prices, shares and enterprise-value components."
             },
             {
