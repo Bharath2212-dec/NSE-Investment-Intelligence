@@ -39,6 +39,12 @@ MAX_FILINGS_PER_ISSUER = 8
 REQUEST_DELAY = float(os.environ.get("NSE_REQUEST_DELAY", "0.35"))
 
 
+def automation_permission_granted(value=None) -> bool:
+    """NSE terms prohibit automated collection without express written consent."""
+    configured = os.environ.get("NSE_DATA_PERMISSION", "") if value is None else value
+    return str(configured).strip().lower() == "approved"
+
+
 def session():
     client = requests.Session()
     client.headers.update(HEADERS)
@@ -161,10 +167,13 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
         selected += universe[:per_run - len(selected)]
     client = None
     bootstrap_error = ""
-    try:
-        client = session()
-    except requests.RequestException as exc:
-        bootstrap_error = f"NSE session bootstrap failed: {exc}"
+    if not automation_permission_granted():
+        bootstrap_error = "NSE_DATA_PERMISSION is not approved. NSE website terms prohibit systematic/automated data collection without express written permission; obtain permission before enabling this connector."
+    else:
+        try:
+            client = session()
+        except requests.RequestException as exc:
+            bootstrap_error = f"NSE session bootstrap failed: {exc}"
     all_facts, filings_index, issuer_status = [], [], []
     fetched, failed, cached = 0, 0, 0
     for issuer in selected:
@@ -251,7 +260,7 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
     (out / "nse_financial_filings.json").write_text(
         json.dumps(filings_index, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     status = {
-        "status": "available" if facts else "source_unavailable" if failed else "awaiting_first_batch",
+        "status": "available" if facts else "permission_required" if not automation_permission_granted() else "source_unavailable" if failed else "awaiting_first_batch",
         "source": "NSE India official Integrated Filing - Financials",
         "source_url": PAGE, "api_endpoint": API, "generated_utc": datetime.now(timezone.utc).isoformat(),
         "nse_equity_universe": len(universe), "cursor_next": next_cursor,
@@ -259,7 +268,7 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
         "issuers_cached_this_run": cached, "issuers_failed_this_run": failed,
         "issuers_with_facts": len({x.get("symbol") for x in facts}),
         "filing_records": len(filings_index), "numeric_xbrl_facts": len(facts),
-        "facts_are_raw": True,
+        "facts_are_raw": True, "automated_access_permitted": automation_permission_granted(),
         "coverage_note": "Raw numeric XBRL facts retain concept, context, unit, period, filing URL and audit/consolidation metadata. Standardised ratios are not calculated until concepts and statement contexts are mapped and validated.",
         "bse_secondary_source": {"status": "LINK_CATALOGUE_ONLY", "url": BSE_FILINGS_URL,
                                  "note": "BSE official results page registered as a secondary source; no undocumented BSE endpoint is called."},
