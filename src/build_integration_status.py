@@ -36,7 +36,7 @@ def build(output_dir: str = "output") -> dict[str, Any]:
     fundamentals = load_json(out / "fundamentals_data.json", {}) or {}
     facts_status = load_json(out / "global_financials_status.json", {}) or {}
     directory_status = load_json(out / "global_directory_status.json", {}) or {}
-    nse_xbrl_status = load_json(out / "nse_financials_status.json", {}) or {}
+    nse_xbrl_status = load_json(out / "nse_financials_status.json", {}) or {}\n    annual_report_status = load_json(out / "annual_report_financials_status.json", {}) or {}
     graph = load_json(out / "business_dna_graph.json", {}) or {}
     supply = load_json(out / "supply_chain_data.json", {}) or {}
 
@@ -84,7 +84,7 @@ def build(output_dir: str = "output") -> dict[str, Any]:
 
     nse_status = str(nse_filings.get("status") or "UNAVAILABLE").upper() if isinstance(nse_filings, dict) else "UNAVAILABLE"
     nse_xbrl_state = str(nse_xbrl_status.get("status") or "NOT_RUN").upper()
-    nse_xbrl_fact_count = int(nse_xbrl_status.get("numeric_xbrl_facts") or 0)
+    nse_xbrl_fact_count = int(nse_xbrl_status.get("numeric_xbrl_facts") or 0)\n    annual_report_companies = int(annual_report_status.get("companies_imported") or 0)\n    annual_report_records = int(annual_report_status.get("company_year_basis_records") or 0)
     nse_xbrl_issuer_count = int(nse_xbrl_status.get("issuers_with_facts") or 0)
     sec_directory = str(directory_status.get("status") or "unavailable").upper()
     sec_financials = str(facts_status.get("status") or "unavailable").upper()
@@ -104,12 +104,12 @@ def build(output_dir: str = "output") -> dict[str, Any]:
             {
                 "id": "nse_fundamentals",
                 "name": "NSE company financial statements",
-                "status": "RAW_XBRL_CONNECTED" if nse_xbrl_fact_count else ("PERMISSION_REQUIRED" if nse_xbrl_state == "PERMISSION_REQUIRED" else "SOURCE_BLOCKED" if nse_xbrl_state == "SOURCE_UNAVAILABLE" else "PARTIAL_DATA_PENDING_FIRST_BATCH"),
+                "status": "ANNUAL_REPORT_DATASET_AVAILABLE" if annual_report_companies else ("RAW_XBRL_CONNECTED" if nse_xbrl_fact_count else ("PERMISSION_REQUIRED" if nse_xbrl_state == "PERMISSION_REQUIRED" else "SOURCE_BLOCKED" if nse_xbrl_state == "SOURCE_UNAVAILABLE" else "PARTIAL_DATA_PENDING_FIRST_BATCH")),
                 "detail": "NSE terms prohibit systematic automated collection without express written permission. The connector is implemented but stays disabled until the repository secret NSE_DATA_PERMISSION is set to approved after permission is obtained. Standardised metric mapping follows ingestion.",
-                "metrics": {"companies_with_standardised_facts": nse_companies_with_facts, "standardised_fact_records": nse_fact_records,
+                "metrics": {"annual_report_dataset_companies": annual_report_companies, "annual_report_company_year_basis_records": annual_report_records, "companies_with_standardised_facts": nse_companies_with_facts, "standardised_fact_records": nse_fact_records,
                             "raw_xbrl_issuers_with_facts": nse_xbrl_issuer_count, "raw_xbrl_numeric_facts": nse_xbrl_fact_count,
                             "nse_issuer_universe": coverage_count},
-                "next_step": "Obtain express NSE permission, configure NSE_DATA_PERMISSION=approved, then map issuer-specific XBRL concepts to standard metrics."
+                "next_step": "Use the attributed annual-report dataset now; expand missing issuers through issuer-hosted reports and obtain exchange permission before enabling NSE automated XBRL retrieval."
             },
             {
                 "id": "sec_data",
