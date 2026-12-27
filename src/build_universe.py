@@ -46,14 +46,23 @@ def build(output_dir):
     if "security_name" not in cash: cash["security_name"] = ""
     if "isin" not in cash: cash["isin"] = ""
     if cash.empty: raise SystemExit("No cash-market securities found.")
-    cash_test = cash.apply(
-        lambda r: is_test_instrument(r.get("symbol"), r.get("isin"), r.get("security_name")),
-        axis=1,
-    )
-    cash = cash[~cash_test].copy()
+    # Reduce the full five-year archive to the latest session before any
+    # per-row classification. The input can contain millions of historical rows.
     cash["trading_date"] = pd.to_datetime(cash["trading_date"], errors="coerce")
     latest = cash["trading_date"].max()
     cash = cash[cash["trading_date"] == latest].copy()
+
+    # Vectorised test-record exclusion avoids DataFrame.apply over thousands
+    # of issuers (or, previously, millions of historical daily rows).
+    symbol_text = cash["symbol"].fillna("").astype(str).str.upper()
+    name_text = cash["security_name"].fillna("").astype(str).str.upper()
+    isin_text = cash["isin"].fillna("").astype(str).str.upper()
+    cash_test = (
+        symbol_text.str.contains("NSETEST", regex=False)
+        | name_text.str.contains("NSETEST", regex=False)
+        | isin_text.str.startswith("DUMMY")
+    )
+    cash = cash[~cash_test].copy()
     cash[["asset_class", "category"]] = cash.apply(
         lambda r: pd.Series(classify_cash(r)), axis=1
     )
