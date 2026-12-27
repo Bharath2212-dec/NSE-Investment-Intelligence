@@ -57,6 +57,7 @@ jobs:
 
       - name: Ingest official NSE Integrated Filing financial XBRL
         env:
+          NSE_DATA_PERMISSION: ${{ secrets.NSE_DATA_PERMISSION }}
           NSE_FINANCIALS_PER_RUN: "100"
           NSE_REQUEST_DELAY: "0.35"
         run: python src/build_nse_financials.py --output-dir output --per-run 100
