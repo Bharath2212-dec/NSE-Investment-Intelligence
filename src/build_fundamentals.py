@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Calculate transparent company financial ratios from filing-linked reported facts.
+"""Calculate transparent company ratios from SEC facts and annual-report statements.
 
 Input facts are never fabricated. A ratio is emitted only when its required
 reported inputs are present, compatible and non-zero. Market valuation ratios
