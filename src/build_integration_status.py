@@ -36,6 +36,7 @@ def build(output_dir: str = "output") -> dict[str, Any]:
     fundamentals = load_json(out / "fundamentals_data.json", {}) or {}
     facts_status = load_json(out / "global_financials_status.json", {}) or {}
     directory_status = load_json(out / "global_directory_status.json", {}) or {}
+    nse_xbrl_status = load_json(out / "nse_financials_status.json", {}) or {}
     graph = load_json(out / "business_dna_graph.json", {}) or {}
     supply = load_json(out / "supply_chain_data.json", {}) or {}
 
@@ -82,6 +83,9 @@ def build(output_dir: str = "output") -> dict[str, Any]:
     amfi_records = int(amfi.get("records") or 0) if isinstance(amfi, dict) else 0
 
     nse_status = str(nse_filings.get("status") or "UNAVAILABLE").upper() if isinstance(nse_filings, dict) else "UNAVAILABLE"
+    nse_xbrl_state = str(nse_xbrl_status.get("status") or "NOT_RUN").upper()
+    nse_xbrl_fact_count = int(nse_xbrl_status.get("numeric_xbrl_facts") or 0)
+    nse_xbrl_issuer_count = int(nse_xbrl_status.get("issuers_with_facts") or 0)
     sec_directory = str(directory_status.get("status") or "unavailable").upper()
     sec_financials = str(facts_status.get("status") or "unavailable").upper()
 
@@ -100,11 +104,12 @@ def build(output_dir: str = "output") -> dict[str, Any]:
             {
                 "id": "nse_fundamentals",
                 "name": "NSE company financial statements",
-                "status": "CONNECTOR_PENDING" if nse_companies_with_facts == 0 else "PARTIAL_DATA",
-                "detail": "Statement extraction is not connected for the NSE issuer universe. Company filings must be parsed with period, units, source URL and page-level provenance.",
-                "metrics": {"companies_with_reported_facts": nse_companies_with_facts, "financial_fact_records": nse_fact_records,
+                "status": "RAW_XBRL_CONNECTED" if nse_xbrl_fact_count else ("SOURCE_BLOCKED" if nse_xbrl_state == "SOURCE_UNAVAILABLE" else "PARTIAL_DATA_PENDING_FIRST_BATCH"),
+                "detail": "Official NSE Integrated Filing XBRL metadata and numeric facts are ingested with filing URLs, contexts and units. Standardised financial-statement mapping and ratio calculations remain a separate validation stage.",
+                "metrics": {"companies_with_standardised_facts": nse_companies_with_facts, "standardised_fact_records": nse_fact_records,
+                            "raw_xbrl_issuers_with_facts": nse_xbrl_issuer_count, "raw_xbrl_numeric_facts": nse_xbrl_fact_count,
                             "nse_issuer_universe": coverage_count},
-                "next_step": "Connect NSE and issuer annual/quarterly report adapters."
+                "next_step": "Map NSE issuer-specific XBRL concepts to standard metrics and validate consolidated/standalone periods."
             },
             {
                 "id": "sec_data",
