@@ -25,7 +25,7 @@ HEADERS = {
 MAX_REFRESH_PER_RUN = 50
 MAX_PDFS_PER_COMPANY = 3
 MAX_PDF_BYTES = 30 * 1024 * 1024
-EXTRACTOR_VERSION = 4
+EXTRACTOR_VERSION = 5
 NSE_HOME = "https://www.nseindia.com"
 NSE_ANNUAL_REPORT_API = "https://www.nseindia.com/api/annual-reports"
 NSE_BRSR_API = "https://www.nseindia.com/api/corporate-filings-business-sustainability-reports"
@@ -515,11 +515,11 @@ def run(output_dir):
     write_csv(BASE / "discovered_sources.csv", all_sources, source_columns)
     summary = {
         "companies_scanned": len(companies), "companies_refreshed": refreshed, "refresh_limit_per_run": MAX_REFRESH_PER_RUN,
-        "documents_discovered": len(all_sources), "candidate_relationships": len(all_candidates),
+        "documents_discovered": len(all_sources), "annual_report_documents": len(report_documents),\n        "nse_automated_access_permitted": automation_permission_granted(), "candidate_relationships": len(all_candidates),
         "evidence_pages": len(all_evidence), "discovery_cache_symbols": len(cache),
         "generated_at_utc": now.isoformat(),
         "universe_method": "All distinct active NSE cash-market company symbols in eligible equity series are included, ordered A-Z; ETFs and derivatives are excluded from issuer-company coverage.",
-        "source_method": "Official NSE annual-report and BRSR filing APIs are attempted first; DuckDuckGo HTML and Bing RSS are independent public search fallbacks. Retrieved PDFs are parsed and every candidate retains page-level evidence.",
+        "source_method": "Official NSE annual-report and BRSR filing APIs are used only after the NSE_DATA_PERMISSION secret confirms express written permission; otherwise issuer-report discovery uses public search fallbacks. Retrieved PDFs are parsed and every candidate retains page-level evidence.",
         "method_note": "The discovery queue covers the full NSE company universe in batches. Annual reports and BRSR documents are extracted into evidence-linked candidates. A candidate is not a verified relationship until its cited disclosure is reviewed; aggregate concentration metrics are not converted into invented counterparty names."
     }
     Path(output_dir).mkdir(parents=True, exist_ok=True)
