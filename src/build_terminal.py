@@ -404,7 +404,7 @@ function renderAnnualReportHistory(fund){
  if(fund.dataset_license_url)links.push("<a href='"+esc(fund.dataset_license_url)+"' target='_blank' rel='noopener'>CC BY 4.0 licence</a>");
  if(fund.dataset_methodology_url)links.push("<a href='"+esc(fund.dataset_methodology_url)+"' target='_blank' rel='noopener'>Extraction methodology & quality</a>");
  var docs=(Q.annual_report_documents&&Q.annual_report_documents.documents||[]).filter(function(d){return String(d.company_symbol||"").toUpperCase()===String(fund.symbol||"").toUpperCase()});
- var docLinks=docs.map(function(d){return "<a href=\\""+esc(d.source_url||"#")+"\\" target=\\"_blank\\" rel=\\"noopener\\">"+esc(d.source_title||d.fiscal_year||"Annual report PDF")+"</a>"});
+ var docLinks=docs.map(function(d){return "<a href='"+esc(d.source_url||"#")+"' target='_blank' rel='noopener'>"+esc(d.source_title||d.fiscal_year||"Annual report PDF")+"</a>"});
  source.innerHTML="Source: "+esc(fund.source||"Annual-report extraction dataset")+". "+links.join(" · ")+". Original PDF page-level citations are not included in this dataset; verify material figures against the issuer report. "+(docLinks.length?" Retrieved report documents: "+docLinks.join(" · "):" No original report PDF was discovered for this issuer in the current document scan.");
 }
 
