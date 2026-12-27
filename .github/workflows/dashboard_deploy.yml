@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p public-site
-          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json terminal_global.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json business_dna_graph.json company_data_coverage.json company_data_coverage.csv investment_catalogue.json; do
+          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json terminal_global.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json business_dna_graph.json company_data_coverage.json company_data_coverage.csv investment_catalogue.json model_health_report.json; do
             test -s "output/$file"
             cp "output/$file" public-site/
           done
@@ -77,11 +77,14 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: public-site
 
       - name: Deploy online terminal
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save complete research output
         uses: actions/upload-artifact@v4
