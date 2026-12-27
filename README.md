@@ -64,7 +64,7 @@ Third-party broker data is not republished without explicit redistribution permi
 
 The public site is deployed through GitHub Actions and GitHub Pages. A successful workflow proves that the pipeline built and published its artifacts; it does not by itself prove every browser interaction, data field or external CDN is working. Before a live demonstration, open the public URL in a browser and test company search, technical history, market-universe filters, F&O availability, supply-chain evidence links and mobile layout.
 
-## Risk and use disclaimer
+## Exchange data permissions\n\nSee [exchange data access and connector activation](docs/EXCHANGE_DATA_ACCESS.md). NSE/BSE automated filing retrieval is permission-gated; public visibility is not a blanket licence to automate, store or redistribute exchange content.\n\n## Risk and use disclaimer
 
 This project is educational market research software, not investment advice. Quantitative labels are not personalised recommendations, guaranteed forecasts or trade instructions. All displayed market prices are end-of-day and may be stale outside the latest published NSE session. Verify information against official exchange filings and consult a qualified professional before making financial decisions.
 
