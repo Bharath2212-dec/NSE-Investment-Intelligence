@@ -149,7 +149,12 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
     selected = universe[cursor:cursor + per_run]
     if len(selected) < per_run and cursor:
         selected += universe[:per_run - len(selected)]
-    client = session()
+    client = None
+    bootstrap_error = ""
+    try:
+        client = session()
+    except requests.RequestException as exc:
+        bootstrap_error = f"NSE session bootstrap failed: {exc}"
     all_facts, filings_index, issuer_status = [], [], []
     fetched, failed, cached = 0, 0, 0
     for issuer in selected:
@@ -167,6 +172,8 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
             except Exception:
                 pass
         try:
+            if client is None:
+                raise requests.RequestException(bootstrap_error or "NSE session unavailable")
             rows, total = get_filings(client, issuer)
             issuer_filings, facts = [], []
             for filing in rows[:MAX_FILINGS_PER_ISSUER]:
@@ -243,7 +250,7 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
         "coverage_note": "Raw numeric XBRL facts retain concept, context, unit, period, filing URL and audit/consolidation metadata. Standardised ratios are not calculated until concepts and statement contexts are mapped and validated.",
         "bse_secondary_source": {"status": "LINK_CATALOGUE_ONLY", "url": BSE_FILINGS_URL,
                                  "note": "BSE official results page registered as a secondary source; no undocumented BSE endpoint is called."},
-        "errors": [x for x in issuer_status if x["status"] == "SOURCE_BLOCKED_OR_ERROR"][:20],
+        "errors": ([{"status": "SESSION_BOOTSTRAP", "error": bootstrap_error}] if bootstrap_error else []) + [x for x in issuer_status if x["status"] == "SOURCE_BLOCKED_OR_ERROR"][:20],
     }
     (out / "nse_financials_status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
     pd.DataFrame(issuer_status).to_csv(out / "nse_financials_batch_status.csv", index=False)
