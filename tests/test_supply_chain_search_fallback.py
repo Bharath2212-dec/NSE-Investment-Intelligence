@@ -31,6 +31,7 @@ class SupplyChainSearchFallbackTests(unittest.TestCase):
         docs = search_documents(session, "TESTCO", "Test Company Limited")
 
         self.assertEqual(session.get.call_count, 2)
+        self.assertEqual(session.get.call_args_list[0].kwargs["params"]["q"], "Test Company Limited TESTCO annual report PDF")
         self.assertEqual(
             {doc["url"] for doc in docs},
             {
