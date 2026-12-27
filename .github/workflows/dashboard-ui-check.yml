@@ -28,6 +28,7 @@ on:
       - "src/import_annual_report_dataset.py"
       - "tests/test_nse_financials.py"
       - "tests/test_annual_report_dataset.py"
+      - "tests/test_annual_report_ui_binding.py"
       - "tests/test_investment_app.py"
       - "tests/test_investment_catalogues.py"
       - "src/discover_supply_chain.py"
@@ -124,6 +125,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_nse_financials.py'
       - name: Test annual-report dataset import and quality flags
         run: python -m unittest discover -s tests -p 'test_annual_report_dataset.py'
+      - name: Test annual-report UI data binding
+        run: python -m unittest discover -s tests -p 'test_annual_report_ui_binding.py'
       - name: Test input-driven valuation, peer and DCF engines
         run: python -m unittest discover -s tests -p 'test_valuation_models.py'
       - name: Test integration readiness manifest

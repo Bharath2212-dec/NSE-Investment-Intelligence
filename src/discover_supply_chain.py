@@ -84,8 +84,13 @@ def unwrap_url(href):
             return target[0]
     return href
 
+def automation_permission_granted(value=None):
+    configured = os.environ.get("NSE_DATA_PERMISSION", "") if value is None else value
+    return str(configured).strip().lower() == "approved"
+
+
 def bootstrap_nse_session(session):
-    if os.environ.get("NSE_DATA_PERMISSION", "").strip().lower() != "approved":
+    if not automation_permission_granted():
         print("NSE automated filing API disabled: express written permission is not configured.")
         return False
     try:
@@ -158,7 +163,9 @@ def search_documents(session, symbol, company_name):
     its URL is fetched and parsed as a PDF; relationship candidates still need
     page-level evidence and human review.
     """
-    query = f'"{company_name}" "{symbol}" annual report OR BRSR OR sustainability report filetype:pdf'
+    # Keep the query broad enough for public indexes; strict quotes + OR + filetype
+    # operators returned empty result sets for many otherwise searchable issuers.
+    query = f"{company_name} {symbol} annual report PDF"
     found = []
 
     def add_result(href, title):

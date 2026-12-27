@@ -1,10 +1,16 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from src.discover_supply_chain import search_documents
+from src.discover_supply_chain import automation_permission_granted, search_documents
 
 
 class SupplyChainSearchFallbackTests(unittest.TestCase):
+    def test_exchange_api_requires_explicit_permission(self):
+        with patch.dict("os.environ", {"NSE_DATA_PERMISSION": ""}):
+            self.assertFalse(automation_permission_granted())
+        self.assertTrue(automation_permission_granted("approved"))
+        self.assertFalse(automation_permission_granted("yes"))
+
     def test_combines_duckduckgo_and_bing_rss_results(self):
         ddg = Mock()
         ddg.raise_for_status.return_value = None
@@ -25,6 +31,7 @@ class SupplyChainSearchFallbackTests(unittest.TestCase):
         docs = search_documents(session, "TESTCO", "Test Company Limited")
 
         self.assertEqual(session.get.call_count, 2)
+        self.assertEqual(session.get.call_args_list[0].kwargs["params"]["q"], "Test Company Limited TESTCO annual report PDF")
         self.assertEqual(
             {doc["url"] for doc in docs},
             {
