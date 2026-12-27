@@ -44,7 +44,7 @@ class AnnualReportDatasetTests(unittest.TestCase):
         self.assertEqual(result["bases"]["consolidated"]["records"][0]["reported_unit"],
                          "INR crore except EPS as printed")
         self.assertEqual(result["bases"]["consolidated"]["records"][1]["quality"], "FLAGGED_SCALE_OUTLIER")
-        self.assertEqual(result["source_commit"], "51a6909436220536e7aedf91bcf1d3624b80776c")
+        self.assertEqual(result["dataset_commit"], "51a6909436220536e7aedf91bcf1d3624b80776c")
 
     def test_flagged_years_not_used_for_ratios_but_retained(self):
         company = transform_company("TESTCO", self.sample(), {"security_name": "Test Co Ltd"})
