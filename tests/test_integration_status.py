@@ -22,7 +22,7 @@ class IntegrationStatusTests(unittest.TestCase):
             modules = {item["id"]: item for item in report["modules"]}
             self.assertEqual(modules["nse_fundamentals"]["status"], "PERMISSION_REQUIRED")
             self.assertEqual(modules["sec_data"]["status"], "CONFIGURATION_REQUIRED")
-            self.assertEqual(modules["bse_filings"]["status"], "OFFICIAL_SOURCE_IDENTIFIED_MAPPING_REQUIRED")
+            self.assertEqual(modules["bse_filings"]["status"], "PERMISSION_REQUIRED_AND_MAPPING_REQUIRED")
             self.assertEqual(modules["valuation"]["status"], "INPUTS_PENDING")
             self.assertEqual(modules["peer_benchmarks"]["status"], "CLASSIFICATION_PENDING")
             self.assertEqual(modules["dcf"]["status"], "CALCULATOR_READY_INPUTS_PENDING")
