@@ -47,7 +47,18 @@ jobs:
       - name: Build cash and derivatives market universe
         run: python src/build_universe.py --output-dir output
 
-      - name: Restore annual-report dataset cache\n        uses: actions/cache@v4\n        with:\n          path: data/annual_report_dataset/cache\n          key: ${{ runner.os }}-annual-report-data-51a6909436220536e7aedf91bcf1d3624b80776c\n          restore-keys: |\n            ${{ runner.os }}-annual-report-data-\n\n      - name: Import CC BY NSE annual-report financial statements\n        run: python src/import_annual_report_dataset.py --output-dir output --workers 8\n\n      - name: Restore NSE XBRL filing cache
+      - name: Restore annual-report dataset cache
+        uses: actions/cache@v4
+        with:
+          path: data/annual_report_dataset/cache
+          key: ${{ runner.os }}-annual-report-data-51a6909436220536e7aedf91bcf1d3624b80776c
+          restore-keys: |
+            ${{ runner.os }}-annual-report-data-
+
+      - name: Import CC BY NSE annual-report financial statements
+        run: python src/import_annual_report_dataset.py --output-dir output --workers 8
+
+      - name: Restore NSE XBRL filing cache
         uses: actions/cache@v4
         with:
           path: data/nse_financials/cache
