@@ -86,7 +86,7 @@ jobs:
       - name: Compile Python and embedded dashboard JavaScript
         run: |
           python -m compileall -q src
-          python -m py_compile src/build_terminal.py
+          python -m py_compile src/build_terminal.py src/import_annual_report_dataset.py src/build_fundamentals.py
           python - <<'PY'
           import ast
           from pathlib import Path
