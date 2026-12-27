@@ -12,6 +12,7 @@ class IntegrationStatusTests(unittest.TestCase):
             out = Path(tmp)
             (out / "fundamentals_data.json").write_text('{"companies":{}}', encoding="utf-8")
             (out / "global_financials_status.json").write_text('{"status":"unavailable","records":0}', encoding="utf-8")
+            (out / "nse_financials_status.json").write_text('{"status":"permission_required","numeric_xbrl_facts":0,"issuers_with_facts":0}', encoding="utf-8")
             (out / "global_directory_status.json").write_text('{"status":"configuration_required","records":0}', encoding="utf-8")
             (out / "company_data_coverage.json").write_text('{"companies":[]}', encoding="utf-8")
             (out / "business_dna_graph.json").write_text('{"nodes":[{"id":"issuer:ABC"}],"edges":[],"unverified_candidates":[]}', encoding="utf-8")
@@ -19,8 +20,9 @@ class IntegrationStatusTests(unittest.TestCase):
             (out / "investment_catalogue.json").write_text('{"sources":{"nse_filings":{"status":"UNAVAILABLE","records":0},"amfi":{"status":"AVAILABLE","records":2}}}', encoding="utf-8")
             report = build(tmp)
             modules = {item["id"]: item for item in report["modules"]}
-            self.assertEqual(modules["nse_fundamentals"]["status"], "CONNECTOR_PENDING")
+            self.assertEqual(modules["nse_fundamentals"]["status"], "PERMISSION_REQUIRED")
             self.assertEqual(modules["sec_data"]["status"], "CONFIGURATION_REQUIRED")
+            self.assertEqual(modules["bse_filings"]["status"], "PERMISSION_REQUIRED_AND_MAPPING_REQUIRED")
             self.assertEqual(modules["valuation"]["status"], "INPUTS_PENDING")
             self.assertEqual(modules["peer_benchmarks"]["status"], "CLASSIFICATION_PENDING")
             self.assertEqual(modules["dcf"]["status"], "CALCULATOR_READY_INPUTS_PENDING")

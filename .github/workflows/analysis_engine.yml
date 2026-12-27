@@ -47,6 +47,21 @@ jobs:
       - name: Build cash and derivatives market universe
         run: python src/build_universe.py --output-dir output
 
+      - name: Restore NSE XBRL filing cache
+        uses: actions/cache@v4
+        with:
+          path: data/nse_financials/cache
+          key: ${{ runner.os }}-nse-xbrl-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-nse-xbrl-
+
+      - name: Ingest official NSE Integrated Filing financial XBRL
+        env:
+          NSE_DATA_PERMISSION: ${{ secrets.NSE_DATA_PERMISSION }}
+          NSE_FINANCIALS_PER_RUN: "100"
+          NSE_REQUEST_DELAY: "0.35"
+        run: python src/build_nse_financials.py --output-dir output --per-run 100
+
       - name: Build global issuer directory from official SEC data
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
@@ -80,7 +95,7 @@ jobs:
       - name: Validate analysis-engine outputs
         run: |
           set -euo pipefail
-          python -m py_compile src/build_global_financials.py src/build_global_directory.py src/build_fundamentals.py src/build_supply_chain.py src/build_investment_catalogues.py src/model_checker.py src/valuation_models.py src/build_integration_status.py
+          python -m py_compile src/build_global_financials.py src/build_global_directory.py src/build_nse_financials.py src/build_fundamentals.py src/build_supply_chain.py src/build_investment_catalogues.py src/model_checker.py src/valuation_models.py src/build_integration_status.py
           python -m unittest discover -s tests -p 'test_*.py'
           # Unavailable models remain WARN; malformed or missing core models fail CI.
           python src/model_checker.py --output-dir output
@@ -90,7 +105,7 @@ jobs:
           for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json business_dna_graph.json supply_chain.html; do
             if [ ! -s "output/$file" ]; then echo "::error::Required analysis output missing or empty: $file"; exit 1; fi
           done
-          for file in global_companies.csv global_directory_status.json global_financials.csv global_financials.json global_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv investment_catalogue.json; do
+          for file in global_companies.csv global_directory_status.json global_financials.csv global_financials.json global_financials_status.json nse_financial_facts.json nse_financial_filings.json nse_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv investment_catalogue.json; do
             if [ ! -s "output/$file" ]; then echo "::error::Global enrichment output missing: $file"; exit 1; fi
           done
           python - <<'PY'

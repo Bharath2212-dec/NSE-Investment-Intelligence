@@ -36,6 +36,7 @@ def build(output_dir: str = "output") -> dict[str, Any]:
     fundamentals = load_json(out / "fundamentals_data.json", {}) or {}
     facts_status = load_json(out / "global_financials_status.json", {}) or {}
     directory_status = load_json(out / "global_directory_status.json", {}) or {}
+    nse_xbrl_status = load_json(out / "nse_financials_status.json", {}) or {}
     graph = load_json(out / "business_dna_graph.json", {}) or {}
     supply = load_json(out / "supply_chain_data.json", {}) or {}
 
@@ -82,6 +83,9 @@ def build(output_dir: str = "output") -> dict[str, Any]:
     amfi_records = int(amfi.get("records") or 0) if isinstance(amfi, dict) else 0
 
     nse_status = str(nse_filings.get("status") or "UNAVAILABLE").upper() if isinstance(nse_filings, dict) else "UNAVAILABLE"
+    nse_xbrl_state = str(nse_xbrl_status.get("status") or "NOT_RUN").upper()
+    nse_xbrl_fact_count = int(nse_xbrl_status.get("numeric_xbrl_facts") or 0)
+    nse_xbrl_issuer_count = int(nse_xbrl_status.get("issuers_with_facts") or 0)
     sec_directory = str(directory_status.get("status") or "unavailable").upper()
     sec_financials = str(facts_status.get("status") or "unavailable").upper()
 
@@ -100,11 +104,12 @@ def build(output_dir: str = "output") -> dict[str, Any]:
             {
                 "id": "nse_fundamentals",
                 "name": "NSE company financial statements",
-                "status": "CONNECTOR_PENDING" if nse_companies_with_facts == 0 else "PARTIAL_DATA",
-                "detail": "Statement extraction is not connected for the NSE issuer universe. Company filings must be parsed with period, units, source URL and page-level provenance.",
-                "metrics": {"companies_with_reported_facts": nse_companies_with_facts, "financial_fact_records": nse_fact_records,
+                "status": "RAW_XBRL_CONNECTED" if nse_xbrl_fact_count else ("PERMISSION_REQUIRED" if nse_xbrl_state == "PERMISSION_REQUIRED" else "SOURCE_BLOCKED" if nse_xbrl_state == "SOURCE_UNAVAILABLE" else "PARTIAL_DATA_PENDING_FIRST_BATCH"),
+                "detail": "NSE terms prohibit systematic automated collection without express written permission. The connector is implemented but stays disabled until the repository secret NSE_DATA_PERMISSION is set to approved after permission is obtained. Standardised metric mapping follows ingestion.",
+                "metrics": {"companies_with_standardised_facts": nse_companies_with_facts, "standardised_fact_records": nse_fact_records,
+                            "raw_xbrl_issuers_with_facts": nse_xbrl_issuer_count, "raw_xbrl_numeric_facts": nse_xbrl_fact_count,
                             "nse_issuer_universe": coverage_count},
-                "next_step": "Connect NSE and issuer annual/quarterly report adapters."
+                "next_step": "Obtain express NSE permission, configure NSE_DATA_PERMISSION=approved, then map issuer-specific XBRL concepts to standard metrics."
             },
             {
                 "id": "sec_data",
@@ -167,6 +172,14 @@ def build(output_dir: str = "output") -> dict[str, Any]:
                 "detail": "Exchange filing discovery status is reported independently from audited financial-statement extraction.",
                 "metrics": {"records": nse_filing_records},
                 "next_step": "Connect an accessible official filings source and retain document-level provenance."
+            },
+            {
+                "id": "bse_filings",
+                "name": "BSE corporate financial results",
+                "status": "PERMISSION_REQUIRED_AND_MAPPING_REQUIRED",
+                "detail": "BSE publishes financial results and integrated XBRL filings, but its website data is subject to access and redistribution restrictions. No automated collection is enabled without express permission and verified BSE scrip-code-to-ISIN mapping.",
+                "metrics": {"official_results_page": "https://www.bseindia.com/corporates/Comp_Resultsnew.aspx", "automated_records": 0},
+                "next_step": "Obtain written BSE data permission or a suitable licence, then connect a verified BSE scrip master mapping and filing adapter."
             },
             {
                 "id": "amfi",
