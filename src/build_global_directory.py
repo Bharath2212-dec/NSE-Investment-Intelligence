@@ -7,6 +7,7 @@ preserves a prior successful cache and is reported explicitly.
 from pathlib import Path
 import json
 import os
+import re
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -19,8 +20,9 @@ URLS = [
     "https://www.sec.gov/files/company_tickers.json",
 ]
 CONTACT = os.environ.get("SEC_CONTACT", "").strip()
+CONTACT_VALID = bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", CONTACT))
 HEADERS = {
-    "User-Agent": f"NSE Investment Intelligence contact {CONTACT or 'SEC contact not configured'}",
+    "User-Agent": f"NSE Investment Intelligence research contact {CONTACT}",
     "Accept": "application/json",
     "Accept-Encoding": "gzip, deflate",
 }
@@ -71,7 +73,9 @@ def build(output_dir="output"):
     checked = datetime.now(timezone.utc).isoformat()
     errors, frame, used_url = [], None, None
     client = make_session()
-    for url in URLS:
+    if not CONTACT_VALID:
+        errors.append("SEC_CONTACT is missing or is not a valid contact email; configure the GitHub Actions secret SEC_CONTACT.")
+    for url in (URLS if CONTACT_VALID else []):
         try:
             response = client.get(url, timeout=45)
             response.raise_for_status()
@@ -102,12 +106,12 @@ def build(output_dir="output"):
         if not preserved:
             pd.DataFrame(columns=COLUMNS).to_csv(csv_path, index=False)
         status = {
-            "status": "stale" if preserved else "unavailable",
+            "status": "stale" if preserved else ("configuration_required" if not CONTACT_VALID else "unavailable"),
             "source": "US Securities and Exchange Commission",
             "source_url": URLS[0], "records": previous_records,
             "generated_utc": checked, "last_successful_refresh_utc": None,
             "source_errors": errors,
-            "coverage_note": "SEC refresh failed. Cached records are retained when available; otherwise no issuer records are represented as current. This source does not cover every company worldwide.",
+            "coverage_note": "SEC refresh failed or contact configuration is missing. Cached records are retained when available; otherwise no issuer records are represented as current. This source does not cover every company worldwide.",
             "worldwide_entity_search": "GLEIF public LEI API is a separate entity-identity source and does not provide financial statements."
         }
         print("GLOBAL ISSUER DIRECTORY:", status["status"], "records:", previous_records)
