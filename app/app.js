@@ -16,7 +16,7 @@ function renderStocks(rows=demoStocks){$("#stocks-table").innerHTML=rows.map(x=>
 function renderCards(){ $("#market-movers").innerHTML=demoStocks.slice(0,4).map(x=>'<div class="stock-card" data-symbol="'+x.symbol+'"><div class="stock-top"><span class="stock-logo">'+x.logo+'</span><span class="'+(x.up?'change-up':'change-down')+'">'+x.change+'</span></div><h3>'+x.name+'</h3><small>'+x.symbol+' · '+x.sector+'</small><div class="stock-price">'+x.price+'</div></div>').join("");}
 function fundCards(rows,el){$(el).innerHTML=rows.map(x=>'<div class="fund-card"><div class="fund-card-head"><span class="stock-logo">'+x.logo+'</span><div><h3>'+x.name+'</h3><small>'+x.type+'</small></div></div><div class="fund-stats"><div><small>Illustrative 3Y CAGR</small><b class="positive">'+x.return+'</b></div><div><small>Sample NAV</small><b>'+x.nav+'</b></div><div><small>Risk label</small><b>'+x.risk+'</b></div><div><small>Data status</small><b>Demo only</b></div></div><button class="outline-btn full" disabled>Details coming soon</button></div>').join("");}
 function renderHoldings(){ $("#holdings-table").innerHTML=holdings.map(x=>'<tr><td><div class="company-cell"><span class="stock-logo">'+x.symbol[0]+'</span><div><b>'+x.name+'</b><small>'+x.symbol+'</small></div></div></td><td>'+x.qty+'</td><td>'+x.avg+'</td><td>'+x.last+'</td><td class="'+(x.gain.startsWith("+")?'change-up':'change-down')+'">'+x.gain+'</td></tr>').join("");}
-function go(page){$$(".page").forEach(x=>x.classList.remove("active"));$("#page-"+page)?.classList.add("active");$$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));const titles={overview:["YOUR MONEY, IN FOCUS","Good evening, investor ✦","A clearer view of the markets and your investments."],stocks:["DISCOVER","Explore stocks","Find companies listed on Indian exchanges."],funds:["INVESTMENT PRODUCTS","Mutual funds","Compare fund categories and understand risk."],etfs:["INVESTMENT PRODUCTS","ETFs, gold & silver","Track exchange-traded funds and commodity-linked instruments."],portfolio:["YOUR MONEY","My portfolio","A single view of your investments and performance."],research:["INTELLIGENCE","Research lab","Company fundamentals and quantitative research."],derivatives:["ADVANCED MARKETS","F&O studio","Explore derivatives data and strategy analytics."],assistant:["INVEST AI","Your research companion","Understand markets and companies with an AI assistant."]};let t=titles[page]||titles.overview;$("#eyebrow").textContent=t[0];$("#page-title").textContent=t[1];$("#page-subtitle").textContent=t[2];window.scrollTo({top:0,behavior:"smooth"});}
+function go(page){$$(".page").forEach(x=>x.classList.remove("active"));$("#page-"+page)?.classList.add("active");$$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));const titles={overview:["YOUR MONEY, IN FOCUS","Good evening, investor ✦","A clearer view of the markets and your investments."],stocks:["DISCOVER","Explore stocks","Find companies listed on Indian exchanges."],funds:["INVESTMENT PRODUCTS","Mutual funds","Compare fund categories and understand risk."],etfs:["INVESTMENT PRODUCTS","ETFs, gold & silver","Track exchange-traded funds and commodity-linked instruments."],portfolio:["YOUR MONEY","My portfolio","A single view of your investments and performance."],research:["INTELLIGENCE","Research lab","Company fundamentals and quantitative research."],derivatives:["ADVANCED MARKETS","F&O studio","Explore derivatives data and strategy analytics."],assistant:["INVEST AI","Your research companion","Understand markets and companies with an AI assistant."],connectors:["PLATFORM STATUS","Integration centre","See which modules are deployed and which data connectors still need to be connected."]};let t=titles[page]||titles.overview;$("#eyebrow").textContent=t[0];$("#page-title").textContent=t[1];$("#page-subtitle").textContent=t[2];window.scrollTo({top:0,behavior:"smooth"});}
 $("#navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)go(b.dataset.page)});document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go);const stock=e.target.closest("[data-symbol]");if(stock){go("research");$("#research-company").value=stock.dataset.symbol;$("#research-result").textContent="Selected "+stock.dataset.symbol+". Live company payload connection is the next integration step.";}});
 renderStocks();renderCards();fundCards(funds,"#fund-grid");fundCards(etfs,"#etf-grid");renderHoldings();
 $("#stock-filter").addEventListener("change",e=>renderStocks(e.target.value==="all"?demoStocks:demoStocks.filter(x=>x.group===e.target.value)));
@@ -76,3 +76,32 @@ fetch("../investment_catalogue.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw
 }).catch(err=>{console.warn("Investment catalogue unavailable:",err);});
 fetch("../company_data_coverage.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("coverage HTTP "+r.status);return r.json()}).then(data=>{coverageRows=data.companies||[];}).catch(err=>console.warn("Company coverage unavailable:",err));
 $("#research-run").onclick=()=>{const q=$("#research-company").value.trim();if(!q){$("#research-result").textContent="Enter a company name or NSE symbol.";return;}if(coverageRows.length)showCompanyCoverage(q);else $("#research-result").textContent="Company coverage catalogue is not available in this deployment yet. No financial figures are estimated.";};
+
+
+/* Integration Centre: build scaffolds are available; external sources remain independently gated. */
+function renderIntegrationStatus(report){
+ const grid=$("#connector-status-grid"), summary=$("#connector-status-summary");
+ if(!grid||!summary)return;
+ const modules=Array.isArray(report.modules)?report.modules:[];
+ const counts={ready:0,pending:0,other:0};
+ modules.forEach(x=>{
+   const st=String(x.status||"PENDING").toUpperCase();
+   if(["CONNECTED","AVAILABLE","CALCULATED","READY"].includes(st))counts.ready++;
+   else if(st.includes("PENDING")||st.includes("REQUIRED")||st.includes("UNAVAILABLE")||st.includes("PARTIAL")||st.includes("CLASSIFICATION"))counts.pending++;
+   else counts.other++;
+ });
+ summary.innerHTML='<div class="connector-summary-item"><small>MODULES</small><b>'+modules.length+'</b></div><div class="connector-summary-item"><small>CONNECTED / READY</small><b>'+counts.ready+'</b></div><div class="connector-summary-item"><small>AWAITING INPUTS</small><b>'+counts.pending+'</b></div><div class="connector-summary-item"><small>ISSUER DIRECTORY</small><b>'+Number(report.coverage?.business_dna_issuer_nodes||0).toLocaleString("en-IN")+'</b></div>';
+ grid.innerHTML=modules.map(item=>{
+   const status=String(item.status||"PENDING").toUpperCase();
+   const ready=["CONNECTED","AVAILABLE","CALCULATED","READY"].includes(status);
+   const tone=ready?"connector-ready":"connector-pending";
+   const metrics=Object.entries(item.metrics||{}).map(([k,v])=>'<span><small>'+safeText(k.replaceAll("_"," "))+'</small><b>'+safeText(v)+'</b></span>').join("");
+   return '<article class="panel connector-card"><div class="connector-card-top"><span class="connector-id">'+safeText(item.id||"module")+'</span><span class="connector-status '+tone+'">'+safeText(status.replaceAll("_"," "))+'</span></div><h3>'+safeText(item.name||"Unnamed module")+'</h3><p>'+safeText(item.detail||"No status detail supplied.")+'</p><div class="connector-metrics">'+metrics+'</div><div class="connector-next"><small>NEXT CONNECTION STEP</small><span>'+safeText(item.next_step||"Awaiting connector configuration.")+'</span></div></article>';
+ }).join("")||'<div class="panel info-panel">No integration modules were published in the status file.</div>';
+ const stamp=$("#connector-generated-at");
+ if(stamp)stamp.textContent=report.generated_utc||"Timestamp unavailable";
+}
+fetch("../integration_status.json",{cache:"no-store"})
+ .then(r=>{if(!r.ok)throw new Error("integration status HTTP "+r.status);return r.json();})
+ .then(renderIntegrationStatus)
+ .catch(err=>{const grid=$("#connector-status-grid");if(grid)grid.textContent="Integration status is not available in this deployment yet. No connector has been assumed ready.";console.warn("Integration status unavailable:",err);});

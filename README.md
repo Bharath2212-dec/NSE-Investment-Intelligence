@@ -69,3 +69,8 @@ The public site is deployed through GitHub Actions and GitHub Pages. A successfu
 This project is educational market research software, not investment advice. Quantitative labels are not personalised recommendations, guaranteed forecasts or trade instructions. All displayed market prices are end-of-day and may be stale outside the latest published NSE session. Verify information against official exchange filings and consult a qualified professional before making financial decisions.
 
 No live orders are placed by this project.
+
+
+## Feature modules and later connections
+
+The deployed app includes the Company Research, Valuation, Peer Benchmarks, DCF, Business DNA and Integration Centre workspaces. Their current data-connector readiness is published in `integration_status.json`; missing data is shown as pending rather than filled with sample figures. Read [the feature scaffold and connector plan](docs/FEATURE_SCAFFOLDS_AND_CONNECTOR_PLAN.md) for the financial-data contract, valuation calculation engines, evidence requirements and the later read-only Angel One service setup. The Angel One backend is a disconnected scaffold and is not active until private credentials and paid cloud hosting are configured.
