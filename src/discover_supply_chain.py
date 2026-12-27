@@ -163,7 +163,9 @@ def search_documents(session, symbol, company_name):
     its URL is fetched and parsed as a PDF; relationship candidates still need
     page-level evidence and human review.
     """
-    query = f'"{company_name}" "{symbol}" annual report OR BRSR OR sustainability report filetype:pdf'
+    # Keep the query broad enough for public indexes; strict quotes + OR + filetype
+    # operators returned empty result sets for many otherwise searchable issuers.
+    query = f"{company_name} {symbol} annual report PDF"
     found = []
 
     def add_result(href, title):
