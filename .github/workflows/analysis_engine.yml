@@ -74,7 +74,7 @@ jobs:
         run: python src/build_nse_financials.py --output-dir output --per-run 100
 
       - name: Calculate company ratios from NSE annual-report statements
-        run: python src/build_fundamentals.py --input output/global_financials.json --output-dir output
+        run: python src/build_fundamentals.py --output-dir output
 
       - name: Build complete NSE company data coverage catalogue
         run: python src/build_data_coverage.py --output-dir output
