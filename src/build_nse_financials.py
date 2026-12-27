@@ -15,7 +15,7 @@ import time
 import zipfile
 import io
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -133,7 +133,8 @@ def parse_xbrl(xml_bytes: bytes, filing: dict, issuer: dict) -> list[dict]:
             "symbol": issuer["symbol"], "company_name": issuer["company_name"],
             "concept": local_name(element.tag), "taxonomy": element.tag.split("}")[0].lstrip("{") if "}" in element.tag else "",
             "value": float(raw), "unit": units.get(element.attrib.get("unitRef", ""), ""),
-            "decimals": element.attrib.get("decimals"), "context_id": context_ref,
+            "decimals": element.attrib.get("decimals"), "scale": element.attrib.get("scale"),
+            "sign": element.attrib.get("sign"), "context_id": context_ref,
             **context, "filed_date": filing.get("broadcast_Date") or filing.get("broadcast_dttm") or "",
             "quarter_end": filing.get("qe_Date") or filing.get("period_ended") or context["period_end"],
             "audited": filing.get("audited", ""), "consolidated": filing.get("consolidated", ""),
@@ -171,13 +172,15 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
         if cache_path.exists():
             try:
                 cached_payload = json.loads(cache_path.read_text(encoding="utf-8"))
-                facts = cached_payload.get("facts", [])
-                all_facts.extend(facts)
-                filings_index.extend(cached_payload.get("filings", []))
-                issuer_status.append({"symbol": issuer["symbol"], "status": "CACHED",
-                                      "facts": len(facts), "filings": len(cached_payload.get("filings", []))})
-                cached += 1
-                continue
+                refreshed = datetime.fromisoformat(str(cached_payload.get("retrieved_utc", "")))
+                if datetime.now(timezone.utc) - refreshed < timedelta(days=7):
+                    facts = cached_payload.get("facts", [])
+                    all_facts.extend(facts)
+                    filings_index.extend(cached_payload.get("filings", []))
+                    issuer_status.append({"symbol": issuer["symbol"], "status": "CACHED_FRESH",
+                                          "facts": len(facts), "filings": len(cached_payload.get("filings", []))})
+                    cached += 1
+                    continue
             except Exception:
                 pass
         try:
@@ -210,6 +213,7 @@ def build(output_dir="output", per_run=MAX_ISSUERS_PER_RUN):
                                            "status": "DOCUMENT_UNAVAILABLE", "error": str(exc)[:240]})
                 time.sleep(REQUEST_DELAY)
             payload = {"symbol": issuer["symbol"], "company_name": issuer["company_name"],
+                       "retrieved_utc": datetime.now(timezone.utc).isoformat(),
                        "total_filings_reported": total, "filings": issuer_filings, "facts": facts}
             cache_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             all_facts.extend(facts)
