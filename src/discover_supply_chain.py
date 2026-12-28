@@ -23,7 +23,8 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; NSEInvestmentIntelligence/1.0; public-disclosure-research)",
     "Accept": "text/html,application/pdf,*/*",
 }
-MAX_REFRESH_PER_RUN = 75
+MAX_REFRESH_PER_RUN = 20
+MAX_DISCOVERY_SECONDS = max(60, int(os.environ.get("SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS", "420")))
 MAX_PDFS_PER_COMPANY = 2
 MAX_PDF_BYTES = 30 * 1024 * 1024
 EXTRACTOR_VERSION = 5
@@ -435,12 +436,17 @@ def run(output_dir):
     all_sources, all_candidates, all_evidence = [], [], []
     now = datetime.now(timezone.utc)
     refreshed = 0
+    started = time.monotonic()
+    refresh_budget_exhausted = False
     for index, company in enumerate(companies, start=1):
         symbol = clean(company.get("symbol")).upper()
         name = clean(company.get("security_name")) or symbol
         if not symbol:
             continue
         cached = cache.get(symbol, {})
+        if not refresh_budget_exhausted and time.monotonic() - started >= MAX_DISCOVERY_SECONDS:
+            refresh_budget_exhausted = True
+            print(f"Discovery refresh time budget reached after {refreshed} companies; remaining issuers will use saved cache.")
         cached_at = cached.get("checked_at", "")
         cache_version = cached.get("extractor_version", 0)
         fresh = False
@@ -469,7 +475,7 @@ def run(output_dir):
         else:
             # Spread uncached / expired lookups over successive daily runs instead of
             # letting slow search providers hold the entire dashboard deployment.
-            if refreshed >= MAX_REFRESH_PER_RUN:
+            if refreshed >= MAX_REFRESH_PER_RUN or refresh_budget_exhausted:
                 # Keep previously collected evidence visible while refresh work is
                 # spread across scheduled runs; never drop cached research just
                 # because this run reached its network-search budget.
@@ -512,6 +518,9 @@ def run(output_dir):
             "checked_at": now.isoformat(),
             "documents": docs, "candidates": company_candidates, "evidence": company_evidence
         }
+        # Persist after each issuer so a runner timeout or cancellation cannot
+        # discard all discovery work completed earlier in this batch.
+        save_cache(cache)
         if index % 25 == 0:
             print(f"Discovery progress: {index}/{len(companies)} companies")
     save_cache(cache)
@@ -537,6 +546,9 @@ def run(output_dir):
         encoding="utf-8")
     summary = {
         "companies_scanned": len(companies), "companies_refreshed": refreshed, "refresh_limit_per_run": MAX_REFRESH_PER_RUN,
+        "time_budget_seconds": MAX_DISCOVERY_SECONDS,
+        "time_budget_exhausted": refresh_budget_exhausted,
+        "elapsed_seconds": round(time.monotonic() - started, 1),
         "documents_discovered": len(all_sources), "annual_report_documents": len(report_documents),
         "nse_automated_access_permitted": automation_permission_granted(), "candidate_relationships": len(all_candidates),
         "evidence_pages": len(all_evidence), "discovery_cache_symbols": len(cache),
