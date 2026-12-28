@@ -15,6 +15,7 @@ on:
       - ".github/workflows/process_nse.yml"
       - ".github/workflows/dashboard_deploy.yml"
       - ".github/workflows/analysis_engine.yml"
+      - ".github/workflows/supply_chain_engine.yml"
       - ".github/workflows/data_engine.yml"
       - "src/build_supply_chain.py"
       - "src/build_data_coverage.py"
@@ -80,6 +81,7 @@ jobs:
               Path(".github/workflows/process_nse.yml"),
               Path(".github/workflows/data_engine.yml"),
               Path(".github/workflows/analysis_engine.yml"),
+              Path(".github/workflows/supply_chain_engine.yml"),
               Path(".github/workflows/dashboard_deploy.yml"),
           ]
           for path in files:
