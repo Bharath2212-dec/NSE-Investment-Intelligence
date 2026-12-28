@@ -41,6 +41,12 @@ jobs:
           name: nse-analysis-engine
           path: output/
 
+      - name: Retrieve separate supply-chain-engine output
+        uses: actions/download-artifact@v4
+        with:
+          name: nse-supply-chain-engine
+          path: output/
+
       - name: Build unified online terminal
         run: python src/build_terminal.py
 

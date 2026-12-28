@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 BASE = Path("data/supply_chain")
 REL_COLUMNS = ["company_symbol","counterparty","relationship_type","segment","product_or_service","geography","value","value_currency","share_pct","fiscal_year","source_url","source_title","source_page","evidence_excerpt","confidence","disclosure_status"]
 METRIC_COLUMNS = ["company_symbol","fiscal_year","purchases_from_trading_houses_pct","trading_house_count","top10_purchase_concentration_pct","sales_to_dealers_pct","dealer_count","top10_sales_concentration_pct","related_party_purchase_pct","related_party_sales_pct","source_url","source_title"]
-SOURCE_COLUMNS = ["company_symbol","source_type","source_url","source_title","fiscal_year"]
+SOURCE_COLUMNS = ["company_symbol","source_type","source_url","source_title","fiscal_year","source_status"]
 CANDIDATE_COLUMNS = ["company_symbol","company_name","counterparty","relationship_type","segment","product_or_service","geography","value","value_currency","share_pct","fiscal_year","source_url","source_title","source_page","evidence_excerpt","confidence","disclosure_status"]
 EVIDENCE_COLUMNS = ["company_symbol","company_name","document_url","document_title","page_number","evidence_type","relationship_type_hint","evidence_excerpt","review_status"]
 
@@ -40,20 +40,26 @@ def read_csv(path, columns):
         return pd.DataFrame(columns=columns)
 
 def collect_source_metadata(sources):
+    """Build a source register without re-fetching every cached report URL.
+
+    Discovery already records fetch/parse outcomes. Re-checking every URL here
+    made this downstream build serially perform one network request per source,
+    which could consume the entire workflow window for a large cached universe.
+    """
     records=[]
     for _, row in sources.iterrows():
         url=str(row.get("source_url","")).strip()
         if not url.startswith(("http://","https://")): continue
-        status="registered; not parsed"
         title=str(row.get("source_title","")).strip()
-        try:
-            response=requests.get(url,headers={"User-Agent":"Mozilla/5.0 NSE-Investment-Intelligence research bot contact: public-disclosure-only"},timeout=12)
-            status="reachable" if response.ok else "HTTP "+str(response.status_code)
-            if response.ok and "text/html" in response.headers.get("content-type","").lower() and not title:
-                parser=TextParser(); parser.feed(response.text[:500000])
-                title=(parser.parts[0][:180] if parser.parts else urlparse(url).netloc)
-        except requests.RequestException as exc: status="fetch error: "+str(exc)[:160]
-        records.append({"company_symbol":row.get("company_symbol",""),"source_type":row.get("source_type",""),"source_url":url,"source_title":title,"fiscal_year":row.get("fiscal_year",""),"source_status":status})
+        status=str(row.get("source_status","")).strip() or "registered; not fetched in source-register build"
+        records.append({
+            "company_symbol":row.get("company_symbol",""),
+            "source_type":row.get("source_type",""),
+            "source_url":url,
+            "source_title":title,
+            "fiscal_year":row.get("fiscal_year",""),
+            "source_status":status
+        })
     return records
 
 def is_verified_relationship(row):
