@@ -63,9 +63,15 @@ jobs:
 
           def fetch_day(offset):
               day = today - timedelta(days=offset)
+              if day.weekday() >= 5:
+                  return "", "weekend skipped"
               if day >= cutover:
                   filename = f"BhavCopy_NSE_CM_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
-                  urls = [f"https://nsearchives.nseindia.com/content/cm/{filename}"]
+                  relative = f"content/cm/{filename}"
+                  urls = [
+                      f"https://nsearchives.nseindia.com/{relative}",
+                      f"https://archives.nseindia.com/{relative}"
+                  ]
               else:
                   month = day.strftime("%b").upper()
                   filename = f"cm{day:%d}{month}{day:%Y}bhav.csv.zip"
@@ -78,17 +84,26 @@ jobs:
               if path.exists() and zipfile.is_zipfile(path):
                   return filename, "already cached"
               for url in urls:
-                  try:
-                      response = requests.get(url, headers=headers, timeout=25)
-                      if response.status_code == 200 and zipfile.is_zipfile(io.BytesIO(response.content)):
-                          path.write_bytes(response.content)
-                          return filename, "downloaded"
-                  except requests.RequestException:
-                      continue
+                  for attempt in range(3):
+                      try:
+                          response = requests.get(url, headers=headers, timeout=30)
+                          if response.status_code == 200 and zipfile.is_zipfile(io.BytesIO(response.content)):
+                              path.write_bytes(response.content)
+                              return filename, "downloaded"
+                          # 403 is an access denial, not a transient error: do not
+                          # hammer the exchange or attempt to evade its controls.
+                          if response.status_code == 403:
+                              break
+                          if response.status_code not in (408, 425, 429, 500, 502, 503, 504):
+                              break
+                      except requests.RequestException:
+                          pass
+                      if attempt < 2:
+                          time.sleep(1.5 * (2 ** attempt))
               return filename, "not available from NSE archive"
 
           results = []
-          with ThreadPoolExecutor(max_workers=12) as pool:
+          with ThreadPoolExecutor(max_workers=5) as pool:
               futures = [pool.submit(fetch_day, offset) for offset in range(2200)]
               for future in as_completed(futures):
                   results.append(future.result())
