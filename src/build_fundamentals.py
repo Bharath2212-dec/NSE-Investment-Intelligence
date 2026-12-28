@@ -14,6 +14,8 @@ import math
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pandas as pd
+
 
 def number(value):
     try:
@@ -135,13 +137,48 @@ def build(output_dir="output"):
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     companies = {}
+    # Use the latest actual NSE cash-equity EOD close from the same production
+    # dataset. Keep its date alongside every market-based multiple.
+    market_prices = {}
+    price_path = out / "equities.csv"
+    if price_path.is_file():
+        prices = pd.read_csv(price_path, usecols=["trading_date", "symbol", "close"], low_memory=False)
+        prices["trading_date"] = pd.to_datetime(prices["trading_date"], errors="coerce")
+        prices["close"] = pd.to_numeric(prices["close"], errors="coerce")
+        prices["symbol"] = prices["symbol"].astype(str).str.strip().str.upper()
+        prices = prices.dropna(subset=["trading_date", "close"])
+        prices = prices[prices["close"] > 0].sort_values("trading_date")
+        for row in prices.groupby("symbol", sort=False).tail(1).to_dict("records"):
+            market_prices[row["symbol"]] = {
+                "close": float(row["close"]),
+                "date": row["trading_date"].date().isoformat(),
+            }
     annual_path = out / "annual_report_financials.json"
     annual_payload = json.loads(annual_path.read_text(encoding="utf-8")) if annual_path.exists() else {}
     annual_companies = annual_payload.get("companies", {}) if isinstance(annual_payload, dict) else {}
     annual_imported = 0
+    pe_calculated = 0
     for symbol, company in annual_companies.items():
         converted = annual_dataset_company(company)
         if converted:
+            market = market_prices.get(str(symbol).upper())
+            eps = number(converted.get("reported_facts", {}).get("eps"))
+            pe_value = None
+            if market and eps is not None and eps > 0:
+                pe_value = safe_div(market["close"], eps)
+                if pe_value is not None and pe_value > 0:
+                    pe_calculated += 1
+            converted.setdefault("key_ratios", {}).setdefault("data", []).append(
+                ratio(
+                    "P/E",
+                    pe_value,
+                    unit="x",
+                    formula="Latest available NSE EOD close / latest unflagged annual-report EPS (annual EPS, not TTM).",
+                    inputs=["latest NSE EOD close", "latest unflagged annual-report EPS"],
+                )
+            )
+            converted["market_price_as_of"] = market["date"] if market else None
+            converted["market_price"] = market["close"] if market else None
             companies[symbol] = converted
             annual_imported += 1
     status = {
@@ -153,7 +190,9 @@ def build(output_dir="output"):
         "ratios_calculated": ["GROSS MARGIN", "OPERATING MARGIN", "NET MARGIN", "ROA", "ROE", "ROCE",
                               "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT",
                               "INTEREST COVERAGE", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN"],
-        "valuation_ratios_waiting_for_market_inputs": ["P/E", "EV/EBITDA", "P/B", "P/S"],
+        "valuation_ratios_waiting_for_market_inputs": ["EV/EBITDA", "P/B", "P/S"],
+        "annual_eps_pe_companies_calculated": pe_calculated,
+        "pe_methodology": "P/E is calculated only where positive, unflagged annual EPS and a dated NSE EOD close both exist. It is annual-EPS P/E, not TTM P/E. P/B, P/S and EV/EBITDA remain null until shares and required balance-sheet / TTM inputs are sourced and date-aligned.",
         "coverage_note": "NSE issuers use the attributed CC BY 4.0 annual-report extraction dataset where matched. Imported values do not include original PDF page citations in this pipeline and should be checked against issuer reports. Flagged years are excluded from ratios; valuation multiples remain null until aligned NSE market inputs exist.",
     }
     payload = {"status": status["status"], "generated_at_utc": status["generated_at_utc"],
@@ -162,7 +201,7 @@ def build(output_dir="output"):
         json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     (out / "fundamentals_calculation_status.json").write_text(
         json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"NSE FUNDAMENTALS CALCULATOR: {len(companies)} companies; {annual_imported} from attributed NSE annual-report dataset")
+    print(f"NSE FUNDAMENTALS CALCULATOR: {len(companies)} companies; {annual_imported} from attributed NSE annual-report dataset; {pe_calculated} annual-EPS P/E values calculated")
 
 
 if __name__ == "__main__":
