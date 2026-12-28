@@ -39,9 +39,18 @@ jobs:
       contents: read
       actions: write
 
-  dashboard-deploy:
-    name: 3 / Dashboard Deploy Engine
+  supply-chain-engine:
+    name: 3 / Supply Chain Intelligence Engine
     needs: analysis-engine
+    uses: ./.github/workflows/supply_chain_engine.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      actions: write
+
+  dashboard-deploy:
+    name: 4 / Dashboard Deploy Engine
+    needs: [analysis-engine, supply-chain-engine]
     uses: ./.github/workflows/dashboard_deploy.yml
     permissions:
       contents: read
