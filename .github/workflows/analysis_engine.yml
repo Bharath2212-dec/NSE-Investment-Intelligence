@@ -10,7 +10,7 @@ permissions:
 jobs:
   analysis-engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Download repository source
         run: |
@@ -88,8 +88,10 @@ jobs:
         run: python src/build_investment_catalogues.py --output-dir output
 
       - name: Discover company reports and extract supply-chain evidence
+        timeout-minutes: 12
         env:
           NSE_DATA_PERMISSION: ${{ secrets.NSE_DATA_PERMISSION }}
+          SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS: "420"
         run: python src/discover_supply_chain.py --output-dir output
 
       - name: Build company supply-chain intelligence
