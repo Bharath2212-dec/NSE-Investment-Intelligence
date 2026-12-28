@@ -27,14 +27,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Restore supply-chain disclosure discovery cache
-        uses: actions/cache@v4
-        with:
-          path: data/supply_chain/cache
-          key: ${{ runner.os }}-supply-chain-discovery-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-supply-chain-discovery-
-
       - name: Install dependencies
         run: pip install -r requirements.txt
 
@@ -87,16 +79,6 @@ jobs:
       - name: Build stock, mutual-fund NAV and NSE filing catalogues
         run: python src/build_investment_catalogues.py --output-dir output
 
-      - name: Discover company reports and extract supply-chain evidence
-        timeout-minutes: 12
-        env:
-          NSE_DATA_PERMISSION: ${{ secrets.NSE_DATA_PERMISSION }}
-          SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS: "420"
-        run: python src/discover_supply_chain.py --output-dir output
-
-      - name: Build company supply-chain intelligence
-        run: python src/build_supply_chain.py --output-dir output
-
       - name: Validate analysis-engine outputs
         run: |
           set -euo pipefail
@@ -106,25 +88,12 @@ jobs:
           python src/model_checker.py --output-dir output
           python src/build_integration_status.py --output-dir output
           # Core NSE analysis outputs are mandatory; unavailable optional models are reported by the readiness manifest.
-          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv supply_chain_data.json business_dna_graph.json supply_chain.html; do
+          for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv; do
             if [ ! -s "output/$file" ]; then echo "::error::Required analysis output missing or empty: $file"; exit 1; fi
           done
           for file in annual_report_financials.json annual_report_financials_status.json annual_report_documents.json nse_financial_facts.json nse_financial_filings.json nse_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv investment_catalogue.json; do
             if [ ! -s "output/$file" ]; then echo "::error::NSE research output missing: $file"; exit 1; fi
           done
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          graph = json.loads(Path("output/business_dna_graph.json").read_text(encoding="utf-8"))
-          assert graph.get("schema_version") == "1.0"
-          nodes = {n["id"] for n in graph.get("nodes", [])}
-          for edge in graph.get("edges", []):
-              assert edge["from"] in nodes and edge["to"] in nodes
-              assert edge.get("verification_status") == "verified_disclosed"
-              assert edge.get("source_url", "").startswith(("https://", "http://"))
-              assert int(edge.get("source_page") or 0) >= 1
-          print("Business DNA graph validated:", len(graph.get("nodes", [])), "nodes;", len(graph.get("edges", [])), "verified edges;", len(graph.get("unverified_candidates", [])), "unverified candidates")
-          PY
           echo "Analysis output sizes:"
           du -ah output | sort -h | tail -25
 
