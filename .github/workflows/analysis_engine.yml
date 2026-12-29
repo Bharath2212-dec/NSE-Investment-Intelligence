@@ -56,9 +56,6 @@ jobs:
           restore-keys: |
             nse-annual-report-financials-v1-${{ runner.os }}-
 
-      - name: Import NSE annual-report financial statements
-        run: python src/import_nse_annual_report_financials.py --output-dir output
-
       - name: Build global issuer directory from official SEC data
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
@@ -68,9 +65,6 @@ jobs:
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python src/build_global_financials.py --output-dir output --years 3
-
-      - name: Calculate company financial ratios from reported filings
-        run: python src/build_fundamentals.py --input output/nse_annual_report_financials.json --output-dir output
 
       - name: Calculate quantitative metrics and history
         run: |
@@ -82,6 +76,12 @@ jobs:
 
       - name: Build company supply-chain intelligence
         run: python src/build_supply_chain.py --output-dir output
+
+      - name: Import NSE annual-report financial statements
+        run: python src/import_nse_annual_report_financials.py --output-dir output
+
+      - name: Calculate company financial ratios from reported filings
+        run: python src/build_fundamentals.py --input output/nse_annual_report_financials.json --output-dir output
 
       - name: Enforce populated NSE feature coverage
         run: |
