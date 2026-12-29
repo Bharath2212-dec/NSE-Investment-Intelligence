@@ -51,6 +51,20 @@ class PutCallParityTests(unittest.TestCase):
             result = MODULE.build_parity(root / "chain.csv", root / "status.csv", root)
             self.assertEqual(result["status"], "NO_PAIRED_QUOTES")
             self.assertEqual(result["contracts_scanned"], 0)
+            # Empty-state CSV must remain readable by the dashboard builder.
+            empty = pd.read_csv(root / "fo_put_call_parity.csv")
+            self.assertIn("symbol", empty.columns)
+            self.assertIn("implied_forward", empty.columns)
+
+    def test_empty_chain_file_is_reported_without_crashing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "chain.csv").write_text("", encoding="utf-8")
+            pd.DataFrame([{"trading_date": "2026-12-29"}]).to_csv(root / "status.csv", index=False)
+            result = MODULE.build_parity(root / "chain.csv", root / "status.csv", root)
+            self.assertEqual(result["status"], "NO_VALID_QUOTES")
+            empty = pd.read_csv(root / "fo_put_call_parity.csv")
+            self.assertIn("symbol", empty.columns)
 
 
 if __name__ == "__main__":

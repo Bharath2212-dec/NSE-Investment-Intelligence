@@ -14,11 +14,24 @@ import numpy as np
 import pandas as pd
 
 
+OUTPUT_COLUMNS = [
+    "symbol", "expiry", "strike", "CE", "PE", "spot", "days_to_expiry",
+    "time_to_expiry_years", "call_minus_put", "parity_theoretical",
+    "parity_deviation", "implied_forward", "theoretical_forward",
+    "forward_deviation", "forward_deviation_pct", "parity_status",
+    "risk_free_rate_assumption", "dividend_yield_assumption",
+    "quote_basis", "interpretation", "as_of",
+]
+
+
 def build_parity(chain_path: Path, status_path: Path, output_dir: Path,
                  risk_free_rate: float = 0.06, dividend_yield: float = 0.0,
                  max_quote_age_days: int = 7) -> dict:
     output_dir.mkdir(parents=True, exist_ok=True)
-    status_rows = pd.read_csv(status_path) if status_path.exists() else pd.DataFrame()
+    try:
+        status_rows = pd.read_csv(status_path) if status_path.exists() else pd.DataFrame()
+    except pd.errors.EmptyDataError:
+        status_rows = pd.DataFrame()
     trading_date = None
     if not status_rows.empty and "trading_date" in status_rows:
         dates = pd.to_datetime(status_rows["trading_date"], errors="coerce").dropna()
@@ -27,7 +40,10 @@ def build_parity(chain_path: Path, status_path: Path, output_dir: Path,
 
     if not chain_path.exists():
         return write_empty(output_dir, "UNAVAILABLE", "NSE option-chain file is missing.", trading_date)
-    raw = pd.read_csv(chain_path)
+    try:
+        raw = pd.read_csv(chain_path)
+    except pd.errors.EmptyDataError:
+        return write_empty(output_dir, "NO_VALID_QUOTES", "NSE option-chain file is empty.", trading_date)
     required = {"symbol", "expiry", "strike", "option_type", "close", "underlying_price"}
     missing = sorted(required - set(raw.columns))
     if missing:
@@ -125,7 +141,7 @@ def write_empty(output_dir: Path, status: str, message: str, as_of) -> dict:
                "contracts_scanned": 0, "symbols_scanned": 0, "deviation_review_count": 0,
                "message": message,
                "warning": "No parity values were fabricated; source limitations are reported explicitly."}
-    pd.DataFrame().to_csv(output_dir / "fo_put_call_parity.csv", index=False)
+    pd.DataFrame(columns=OUTPUT_COLUMNS).to_csv(output_dir / "fo_put_call_parity.csv", index=False)
     (output_dir / "fo_put_call_parity.json").write_text(
         json.dumps({"summary": summary, "contracts": []}, indent=2), encoding="utf-8")
     (output_dir / "fo_put_call_parity_status.json").write_text(
