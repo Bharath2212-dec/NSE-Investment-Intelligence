@@ -49,6 +49,18 @@ class LiveMarketDataTests(unittest.TestCase):
         self.assertEqual(len(quotes[0]["history"]), 200)
         self.assertEqual(quotes[0]["history"][-1]["price"], 222.0)
 
+    def test_finnhub_nse_quote_normalization(self):
+        response = Mock()
+        response.json.return_value = {"c": 1250.5, "pc": 1240, "d": 10.5, "dp": 0.8468, "o": 1242, "h": 1255, "l": 1238, "t": 1798539300}
+        response.raise_for_status.return_value = None
+        with patch("src.live_market_data.requests.get", return_value=response) as get:
+            from src.live_market_data import fetch_finnhub_quote
+            quote = fetch_finnhub_quote("RELIANCE", "secret")
+        self.assertEqual(quote["price"], 1250.5)
+        self.assertEqual(quote["provider"], "Finnhub")
+        self.assertEqual(quote["change_pct"], 0.8468)
+        self.assertIn("RELIANCE.NS", get.call_args.kwargs["params"]["symbol"])
+
 
 if __name__ == "__main__":
     unittest.main()
