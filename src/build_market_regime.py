@@ -88,15 +88,22 @@ def build(input_csv="output/equities.csv", output_dir="output"):
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     frame = build_regime_frame(pd.read_csv(input_csv, low_memory=False))
-    latest = frame.iloc[-1].to_dict()
+    latest = {
+        key: (None if pd.isna(value) else value)
+        for key, value in frame.iloc[-1].to_dict().items()
+    }
     regime = latest["regime"]
+    history = [
+        {key: (None if pd.isna(value) else value) for key, value in row.items()}
+        for row in frame.tail(260).to_dict("records")
+    ]
     payload = {
         "status": "available",
         "as_of": latest["trading_date"],
         "current_regime": regime,
         "market_state": latest,
         "factor_weights": FACTOR_WEIGHTS[regime],
-        "regime_history": frame.tail(260).where(pd.notna(frame), None).to_dict("records"),
+        "regime_history": history,
         "methodology": "Equal-weight NSE EQ return proxy; 20-session return, advancing-stock share, 20-session annualised realised volatility and 20/60-session proxy trend. HIGH_VOLATILITY threshold is 25% annualised. Regime labels are descriptive and not predictive.",
         "limitations": "Equal-weight proxy is not an official NSE index; no corporate-action adjustment is applied here. Weights are research hypotheses requiring walk-forward and transaction-cost validation.",
     }
