@@ -32,7 +32,9 @@ def build(output_dir):
         universe["instrument_type"].astype(str).str.upper().eq("CASH")
         & universe["asset_class"].astype(str).str.upper().eq("EQUITY")
         & universe["series"].astype(str).str.upper().isin({"EQ","SM","ST","BE","BZ","E1","E2"})
-    ].drop_duplicates("symbol",keep="last")
+    ].copy()
+    universe["series_priority"]=universe["series"].astype(str).str.upper().map({"EQ":0,"SM":1,"ST":2,"BE":3,"BZ":4,"E1":5,"E2":6}).fillna(99)
+    universe=universe.sort_values(["series_priority","symbol"]).drop_duplicates("symbol",keep="first")
     prices={str(r["symbol"]).strip().upper():num(r.get("close")) for r in universe.to_dict("records")}
     classes={str(r["symbol"]).strip().upper():r for r in classification.to_dict("records")}
     grouped=defaultdict(list)
