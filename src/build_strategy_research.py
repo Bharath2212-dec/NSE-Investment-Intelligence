@@ -126,6 +126,11 @@ def build_strategy_research(input_csv="output/equities.csv", output_dir="output"
     pairs = pairs[:200]
 
     latest = metrics.iloc[0].as_of
+    clean_records = [
+        {k: (None if isinstance(v, (float, np.floating)) and not np.isfinite(v) else v)
+         for k, v in row.items()}
+        for row in metrics.to_dict("records")
+    ]
     payload = {
         "status": "available",
         "as_of": latest,
@@ -138,7 +143,7 @@ def build_strategy_research(input_csv="output/equities.csv", output_dir="output"
             "breakout": {"status": "screen_available", "description": "55-session prior-high/low close break with at least 1.5x median volume confirmation.", "signals": int(metrics.breakout_state.isin(["UPSIDE_CONFIRMED", "DOWNSIDE_CONFIRMED"]).sum())},
             "market_making": {"status": "blocked_missing_order_book_data", "description": "Requires timestamped bid/ask quotes, depth, queue position, trades, fees and latency. EOD OHLCV cannot support market-making signals or a credible simulation.", "signals": 0},
         },
-        "research_universe": metrics.to_dict("records"),
+        "research_universe": clean_records,
         "validation": {"historical_backtest": "not_run", "walk_forward": "not_run", "transaction_cost_model": "not_run", "corporate_action_adjustment": "not_confirmed", "survivorship_bias_control": "not_confirmed", "pairs_cointegration": "not_run"},
         "guardrails": "These are research screens, not validated profitable strategies, investment advice or orders. Apply point-in-time universe controls, corporate actions, realistic costs and out-of-sample testing before interpreting performance.",
     }
