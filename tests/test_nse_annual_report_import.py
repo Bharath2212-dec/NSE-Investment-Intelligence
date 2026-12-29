@@ -27,9 +27,9 @@ class NSEAnnualReportImporterTests(unittest.TestCase):
                 },
             },
         }
-        rows = MODULE.facts_for_company("RELIANCE", company)
+        rows = MODULE.facts_for_company("RELIANCE", company, "Reliance Industries Limited")
         revenue_2025 = next(r for r in rows if r["metric"] == "revenue" and r["frame_year"] == 2025)
-        self.assertEqual(revenue_2025["value"], 1200)
+        self.assertEqual(revenue_2025["value"], 1200)\n        self.assertEqual(revenue_2025["company_name"], "Reliance Industries Limited")
         self.assertEqual(revenue_2025["reporting_basis"], "consolidated")
         self.assertEqual(revenue_2025["unit"], "INR crore")
         self.assertIn("PhdSatyam/Phddata", revenue_2025["source"])
