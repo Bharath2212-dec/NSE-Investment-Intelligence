@@ -314,7 +314,7 @@ def build(input_csv, output_dir):
         "market_regime": regime_payload,
         "adaptive_factor_weights": weights,
         "market_proxy": "Equal-weight average daily return of available EQ symbols; not an official NSE index",
-        "methodology": "Cross-sectional percentile composite: momentum 30%, trend 20%, risk 20%, liquidity 15%, stability 15%. No fundamental or news data included.",
+        "methodology": "Cross-sectional percentile factor scores with regime-adaptive composite weights. Current weights are published in adaptive_factor_weights and market_regime. No fundamental or news data included.",
         "stocks": clean,
         "history_years_target": 5,
         "history_file": "quant_history.json",
