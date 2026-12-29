@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -103,7 +104,12 @@ def numeric(value):
         return None
 
 
-def facts_for_company(symbol, data, exchange_company_name=""):
+def normalize_fiscal_year(value):
+    digits = re.sub(r"[^0-9]", "", str(value or ""))
+    return digits[-8:] if len(digits) >= 8 else digits
+
+
+def facts_for_company(symbol, data, exchange_company_name="", report_sources=None):
     years = data.get("years", [])
     bases = data.get("b", {})
     # Prefer consolidated statements; use standalone only if consolidated has
@@ -119,11 +125,14 @@ def facts_for_company(symbol, data, exchange_company_name=""):
         return []
     block = bases[selected_basis]
     records = []
+    report_sources = report_sources or {}
     for index, year in enumerate(years):
         try:
             fy_end = int(year)
         except (TypeError, ValueError):
             continue
+        fiscal_year = f"FY{fy_end-1}-{fy_end}"
+        report = report_sources.get(normalize_fiscal_year(fiscal_year), {})
         for metric, (section, key) in METRICS.items():
             values = block.get(section, {}).get(key, []) or []
             if index >= len(values):
@@ -135,10 +144,11 @@ def facts_for_company(symbol, data, exchange_company_name=""):
                 "ticker": symbol, "company_name": str(exchange_company_name or data.get("name") or symbol),
                 "exchange": "NSE", "metric": metric, "value": value,
                 "unit": "INR crore" if metric not in {"basic_eps", "diluted_eps"} else "INR per share",
-                "frame_year": fy_end, "fiscal_year": f"FY{fy_end-1}-{fy_end}",
+                "frame_year": fy_end, "fiscal_year": fiscal_year,
                 "fiscal_period": "FY", "period_start": f"{fy_end-1}-04-01",
-                "period_end": f"{fy_end}-03-31", "filed_date": "",
-                "form": "Annual report extraction", "filing_url": "",
+                "period_end": f"{fy_end}-03-31", "filed_date": str(report.get("report_date") or ""),
+                "form": "Annual report extraction", "filing_url": str(report.get("source_url") or ""),
+                "filing_title": str(report.get("source_title") or ""),
                 "source_api_url": f"{UPSTREAM}/{REVISION}/data/f/{symbol}.json",
                 "source": f"PhdSatyam/Phddata annual-report extraction dataset ({LICENSE})",
                 "reporting_basis": selected_basis,
@@ -154,6 +164,18 @@ def build(output_dir):
     company_names = eligible_symbols(out / "market_universe.csv")
     symbols = sorted(company_names)
     records, failures, missing, cache_hits, downloaded = [], [], [], 0, 0
+    report_sources = {}
+    discovered_path = Path("data/supply_chain/discovered_sources.csv")
+    if discovered_path.is_file():
+        try:
+            discovered = pd.read_csv(discovered_path, dtype=str).fillna("")
+            for row in discovered.to_dict("records"):
+                symbol = str(row.get("company_symbol", "")).strip().upper()
+                key = normalize_fiscal_year(row.get("fiscal_year", ""))
+                if symbol and key and row.get("source_url", "").startswith(("https://", "http://")):
+                    report_sources.setdefault(symbol, {})[key] = row
+        except Exception as exc:
+            failures.append({"symbol": "*", "error": f"discovered source register: {type(exc).__name__}: {str(exc)[:200]}"})
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {pool.submit(fetch_company, symbol, cache_dir): symbol for symbol in symbols}
         for future in as_completed(futures):
@@ -167,7 +189,7 @@ def build(output_dir):
                 if data is None:
                     missing.append(symbol)
                     continue
-                rows = facts_for_company(symbol, data, company_names.get(symbol, ""))
+                rows = facts_for_company(symbol, data, company_names.get(symbol, ""), report_sources.get(symbol, {}))
                 if rows:
                     records.extend(rows)
                 else:
@@ -178,13 +200,14 @@ def build(output_dir):
     (out / "nse_annual_report_financials.json").write_text(
         json.dumps(records, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     covered = sorted({row["ticker"] for row in records})
+    primary_filing_companies = sorted({row["ticker"] for row in records if row.get("filing_url") and row.get("filed_date")})
     status = {
         "status": "available" if records else "unavailable",
         "source": "PhdSatyam/Phddata public NSE annual-report extraction dataset",
         "source_url": f"https://github.com/PhdSatyam/Phddata/tree/{REVISION}",
         "license": LICENSE, "upstream_revision": REVISION,
         "eligible_nse_equities": len(symbols), "companies_with_financial_facts": len(covered),
-        "facts": len(records), "cache_hits": cache_hits, "downloaded_this_run": downloaded,
+        "facts": len(records), "cache_hits": cache_hits, "downloaded_this_run": downloaded,\n        "companies_with_primary_filing_url_and_date": len(primary_filing_companies),\n        "primary_filing_companies": primary_filing_companies,
         "not_in_upstream_dataset": missing, "company_errors": failures[:100],
         "coverage_pct": round(100 * len(covered) / len(symbols), 2) if symbols else 0,
         "units": "INR crore except EPS (INR per share)",
