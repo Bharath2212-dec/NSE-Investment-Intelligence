@@ -12,6 +12,8 @@ on:
       - "src/build_supply_chain.py"
       - "src/build_fundamentals.py"
       - "src/import_nse_annual_report_financials.py"
+      - "src/build_nse_company_classification.py"
+      - "tests/test_nse_company_classification.py"
       - "tests/test_nse_annual_report_import.py"
       - "src/validate_feature_coverage.py"
       - "tests/test_feature_coverage_gate.py"
@@ -98,6 +100,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_fundamentals_calculations.py'
       - name: Test NSE annual-report financial ingestion
         run: python -m unittest discover -s tests -p 'test_nse_annual_report_import.py'
+      - name: Test official NSE company classification
+        run: python -m unittest discover -s tests -p 'test_nse_company_classification.py'
       - name: Test populated-feature release gate
         run: python -m unittest discover -s tests -p 'test_feature_coverage_gate.py'
       - name: Test split-payload rewrite against generated terminal HTML
