@@ -105,7 +105,12 @@ def numeric(value):
 
 
 def normalize_fiscal_year(value):
-    digits = re.sub(r"[^0-9]", "", str(value or ""))
+    text = str(value or "").strip()
+    match = re.search(r"(20\\d{2})\\D+(20\\d{2}|\\d{2})(?!\\d)", text)
+    if match:
+        start, end = match.groups()
+        return start + (end if len(end) == 4 else "20" + end)
+    digits = re.sub(r"[^0-9]", "", text)
     return digits[-8:] if len(digits) >= 8 else digits
 
 
