@@ -38,8 +38,13 @@ def build():
         supply_chain=json.loads(supply_path.read_text(encoding="utf-8")) if supply_path.exists() else {"coverage":{},"data_note":"Supply-chain data file not built."}
     except Exception as exc:
         supply_chain={"coverage":{},"data_note":"Supply-chain data load error: "+str(exc)}
+    peer_path=out/"peer_valuation_data.json"
+    try:
+        peer_valuation=json.loads(peer_path.read_text(encoding="utf-8")) if peer_path.exists() else {"status":"not_built","peer_groups":[],"company_valuations":{}}
+    except Exception as exc:
+        peer_valuation={"status":"load_error","peer_groups":[],"company_valuations":{},"message":str(exc)}
     data={"stocks":stocks,"universe":universe,"futures":futures,"options":options,"oi":oi,"fo_status":status,
-          "fundamentals":fundamentals,"supply_chain":supply_chain,
+          "fundamentals":fundamentals,"supply_chain":supply_chain,"peer_valuation":peer_valuation,
           "global_companies":global_companies,"global_status":global_status,"global_financials":global_financials,"global_financials_status":global_financials_status}
     (out/"terminal_data.json").write_text(json.dumps(data,allow_nan=False),encoding="utf-8")
     html = r"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NSE Investment Intelligence</title><script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script><style>
