@@ -200,12 +200,25 @@ def build(input_csv, output_dir):
         0.30 * pct_rank("downside_volatility_60d_pct", higher=False) +
         0.20 * pct_rank("historical_cvar95_60d_pct")
     )
-    m["quant_score_0_100"] = (
-        0.30 * m["momentum_score"] +
-        0.20 * m["trend_score"] +
-        0.20 * m["risk_score"] +
-        0.15 * m["liquidity_score"] +
-        0.15 * m["stability_score"]
+    regime_payload = {}
+    regime_path = out / "market_regime.json"
+    if regime_path.is_file():
+        try:
+            regime_payload = json.loads(regime_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            regime_payload = {}
+    regime_name = str(regime_payload.get("current_regime", "TRANSITION")).upper()
+    weights = regime_payload.get("factor_weights") or {
+        "momentum": 0.20, "trend": 0.20, "risk": 0.22,
+        "liquidity": 0.16, "stability": 0.22,
+    }
+    required_weights = {"momentum", "trend", "risk", "liquidity", "stability"}
+    if set(weights) != required_weights or not np.isclose(sum(float(v) for v in weights.values()), 1.0):
+        raise SystemExit("Adaptive regime factor weights are missing or not normalised.")
+    m["market_regime"] = regime_name
+    m["quant_score_0_100"] = sum(
+        float(weights[name]) * m[name + "_score"]
+        for name in ("momentum", "trend", "risk", "liquidity", "stability")
     ).round(2)
 
     m["data_quality_flag"] = np.where(m["sessions"] >= 190, "High history coverage",
@@ -298,8 +311,10 @@ def build(input_csv, output_dir):
         "negative_count": day_down,
         "full_history_count": int((m["sessions"] >= 200).sum()),
         "risk_free_rate_assumption": RISK_FREE_RATE,
+        "market_regime": regime_payload,
+        "adaptive_factor_weights": weights,
         "market_proxy": "Equal-weight average daily return of available EQ symbols; not an official NSE index",
-        "methodology": "Cross-sectional percentile composite: momentum 30%, trend 20%, risk 20%, liquidity 15%, stability 15%. No fundamental or news data included.",
+        "methodology": "Cross-sectional percentile factor scores with regime-adaptive composite weights. Current weights are published in adaptive_factor_weights and market_regime. No fundamental or news data included.",
         "stocks": clean,
         "history_years_target": 5,
         "history_file": "quant_history.json",
