@@ -105,6 +105,13 @@ jobs:
       - name: Build comparable NSE peer valuation
         run: python src/build_peer_valuation.py --output-dir output
 
+      - name: Probe optional market-data providers
+        env:
+          TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+        run: python src/provider_connectors.py
+
       - name: Enforce populated NSE feature coverage
         run: |
           set -euo pipefail
