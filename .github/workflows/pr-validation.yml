@@ -1,0 +1,30 @@
+name: NSE Research PR Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "requirements.txt"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  python-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile financial engines
+        run: python -m py_compile src/build_fundamentals.py src/import_annual_report_dataset.py src/build_nse_financials.py
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -p 'test_*.py'
