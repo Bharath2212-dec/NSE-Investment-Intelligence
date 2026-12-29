@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,7 +23,9 @@ def _request(url: str, params: dict, required: str) -> tuple[bool, str]:
         response = requests.get(url, params=params, timeout=TIMEOUT, headers={"User-Agent": "NSE-Investment-Intelligence/1.0"})
         response.raise_for_status()
         payload = response.json()
-        if isinstance(payload, dict) and (payload.get("status") == "error" or payload.get("Error Message") or payload.get("Note")):
+        if not isinstance(payload, dict):
+            return False, "Provider returned an unexpected JSON structure"
+        if payload.get("status") == "error" or payload.get("Error Message") or payload.get("Note"):
             message = payload.get("message") or payload.get("Error Message") or payload.get("Note") or "Provider returned an error"
             return False, str(message)[:220]
         if required == "twelve_data" and not (payload.get("values") and payload.get("meta")):
@@ -64,13 +65,13 @@ def provider_checks() -> list[dict]:
         ok, note = _request("https://www.alphavantage.co/query", {
             "function": "GLOBAL_QUOTE", "symbol": f"{PROBE_SYMBOL}.BSE", "apikey": key,
         }, "alpha_vantage")
-        checks.append({"provider": "Alpha Vantage", "configured": True, "probe": "Indian-market symbol coverage", "probe_ok": ok, "status": "connected" if ok else "coverage_or_quota_check", "note": note, "public_display_allowed": False})
+        checks.append({"provider": "Alpha Vantage", "configured": True, "probe": "BSE cross-check only (not NSE primary)", "probe_ok": ok, "status": "connected" if ok else "coverage_or_quota_check", "note": note, "public_display_allowed": False})
     else:
         checks.append({"provider": "Alpha Vantage", "configured": False, "probe": "Indian-market symbol coverage", "probe_ok": False, "status": "not_configured", "note": "Add ALPHAVANTAGE_API_KEY to GitHub Actions secrets; free-tier quota is restrictive.", "public_display_allowed": False})
 
     # yfinance is deliberately not probed in CI: it is unofficial, has no
     # dependable published quota, and is unsuitable as a production source.
-    checks.append({"provider": "yfinance / Yahoo Finance", "configured": True, "probe": "Not probed", "probe_ok": False, "status": "research_only", "note": "Unofficial fallback only; not used as a production price source.", "public_display_allowed": False})
+    checks.append({"provider": "yfinance / Yahoo Finance", "configured": False, "probe": "Not probed", "probe_ok": False, "status": "research_only", "note": "Unofficial fallback only; not used as a production price source.", "public_display_allowed": False})
     return checks
 
 
