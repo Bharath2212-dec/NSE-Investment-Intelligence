@@ -12,9 +12,18 @@ Use compatible open-source projects as independently labelled providers and rese
 | [nselib](https://github.com/RuchiTanmay/nselib) | Optional NSE endpoint adapter reference for cash, derivatives, filings and market activity | Apache-2.0 package; it accesses NSE public endpoints. Exchange terms, access controls, rate limits and availability still apply. | Do not use as a way around NSE denials or permissions. Add individual endpoints only after schema, rate-limit and permission tests. |
 | [candL](https://github.com/indubitablysrivathsan/candL) | Research reference for DuckDB storage, historical OI, futures basis, PCR, max pain, participant positioning and breadth | No clearly verified repository licence in the inspected metadata. | Reimplement independently from documented formulas and our own licensed NSE source data; do not copy code until licence is verified. |
 | [StockLens](https://github.com/marketcalls/StockLens) | Screener UX, saved screens, SQL filter design, company pages | MIT code, but its README describes a FinEdge API dependency; API data access is not presumed free or redistributable. | Use product patterns only; keep our own data and query engine. |
+| [Market Lab](https://github.com/heysanjeevv/market-lab) | NSE sector map, swing research/backtests, confirmed market structure (BOS/CHoCH), support/resistance, fair-value gaps, replay and read-only broker market-data adapters | MIT code; broker credentials and any broker-provided data remain user/account-specific and must never enter public Pages artifacts. | Adapted daily confirmed-pivot structure, S/R zones and three-candle gap analytics in this branch. EOD only; no broker secrets, intraday replay or order execution. Attribution is in THIRD_PARTY_NOTICES.md. |
 | [OpenBB](https://github.com/openbq-org/OpenBB) | Provider contracts, typed datasets, REST/MCP/analyst integrations | Apache-2.0 code; OpenBB itself does not provide market data. Provider terms remain separate. | Adopt provider architecture; do not install the full distribution in the critical GitHub Pages pipeline without a tested need. |
 | [jugaad-data](https://github.com/jugaad-py/jugaad-data) | Additional reference for NSE/RBI download handling | Verify current licence, endpoint behaviour and exchange terms before production use. | Candidate adapter only; not a silent fallback around source restrictions. |
 | [PhdSatyam/Phddata](https://github.com/PhdSatyam/Phddata) | Existing secondary annual-financial coverage seed | Pinned dataset commit and CC BY 4.0 attribution are retained by the existing importer. Values still require original-report verification. | Keep and reconcile; never replace original NSE data or issuer PDFs. |
+
+## Market Lab-inspired daily research added in this branch
+
+- `src/build_market_structure.py` computes daily structure bias, confirmed swing highs/lows, BOS/CHoCH close-break events, nearby support/resistance zones and unfilled three-candle gaps from our NSE EQ OHLCV archive.
+- Pivots are only published after three later sessions confirm them, avoiding the common look-ahead error in swing-point detection.
+- The feature is wired into the analysis workflow, the generated terminal data and the selected-company research panel.
+- These are descriptive chart-pattern calculations. They do not identify actual institutional orders, establish "smart money" intent or produce trade instructions.
+- Market Lab's live broker adapters and minute-by-minute replay are not imported: the current public product is a static EOD research terminal and must not publish user broker credentials.
 
 ## Canonical source hierarchy
 
