@@ -9,7 +9,7 @@ on:
       - "requirements.txt"
       - ".github/workflows/**"
   push:
-    branches: [openbb-nse-integration]
+    branches: [openbb-nse-integration, ecosystem-provider-integration]
     paths:
       - "src/**"
       - "tests/**"

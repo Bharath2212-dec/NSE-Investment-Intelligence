@@ -52,6 +52,10 @@ These thresholds are research hypotheses, not validated predictive models. The s
 | Intraday / live streaming | Not implemented; no every-second market feed |
 | Trading / broker execution | Disabled; this is a read-only research project |
 
+## Open-source ecosystem
+
+The platform's provider and project integration register documents compatible resources including TejHQ, nselib, candL, StockLens and OpenBB, their licence/data restrictions, canonical-source hierarchy and integration gates. See [Open-source ecosystem integration](docs/OPEN_SOURCE_ECOSYSTEM.md). The TejHQ independent market-data check compares all overlapping NSE EQ rows across available yearly partitions; it never replaces NSE canonical prices.
+
 ## Data sources
 
 - **Primary:** official NSE cash-market Bhavcopy archives and NSE security master.
