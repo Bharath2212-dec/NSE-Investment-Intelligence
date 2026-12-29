@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "status": "awaiting_credentials",
+  "source": "Twelve Data",
+  "price_mode": "unverified_provider_quote",
+  "generated_at_utc": null,
+  "market_open": null,
+  "redistribution_allowed": false,
+  "quotes": [],
+  "message": "Live quote feed is not enabled until API credentials and public redistribution permission are configured."
+}
