@@ -28,10 +28,13 @@ class InvestmentAppSmokeTests(unittest.TestCase):
         ):
             self.assertIn(f'id="{element_id}"', HTML)
 
-    def test_sample_data_is_disclosed(self):
+    def test_market_data_is_not_hard_coded_demo_content(self):
         self.assertIn("not live prices", HTML)
         self.assertIn("Trading is disabled", HTML)
-        self.assertIn("demoStocks", JS)
+        self.assertIn("const marketStocks=[]", JS)
+        self.assertNotIn("demoStocks", JS)
+        self.assertNotIn("₹1,548.20", JS)
+        self.assertNotIn("Sample holding added", JS)
 
     def test_no_order_submission_controls(self):
         self.assertNotRegex(HTML.lower(), r'<button[^>]*>\s*(buy|sell|place order)')
