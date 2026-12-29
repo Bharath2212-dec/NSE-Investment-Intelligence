@@ -44,6 +44,19 @@ def main(output_dir: str) -> int:
     checks.append(("NSE company fundamentals", len(populated)>=3,
                    f"{len(populated)} companies with calculated ratios and reported facts; minimum 3"))
 
+    primary_linked = []
+    for symbol, company in companies.items():
+        provenance = company.get("reported_fact_provenance") or {}
+        linked = [
+            fact for fact in provenance.values()
+            if nonempty(fact.get("filing_url")) and nonempty(fact.get("filed_date"))
+            and nonempty(fact.get("unit")) and nonempty(fact.get("extraction_provenance"))
+        ]
+        if len(linked) >= 3 and nonempty(company.get("fiscal_year")):
+            primary_linked.append(symbol)
+    checks.append(("Primary annual-report provenance", len(primary_linked) >= 3,
+                   f"{len(primary_linked)} companies have >=3 facts linked to a filing URL, filing date, fiscal year, units and extraction provenance; minimum 3"))
+
     classifications=read_csv(out/"company_classification.csv")
     mapped={str(r.get("symbol","")).strip().upper() for r in classifications
             if nonempty(r.get("sector")) and nonempty(r.get("industry")) and nonempty(r.get("source_url"))}
