@@ -65,7 +65,10 @@ def eligible_symbols(universe_path):
         & frame["asset_class"].astype(str).str.upper().eq("EQUITY")
         & frame["series"].astype(str).str.upper().isin(SERIES)
     ]
-    return sorted(set(frame["symbol"].astype(str).str.strip().str.upper()) - {"", "NAN"})
+    frame["symbol"] = frame["symbol"].astype(str).str.strip().str.upper()
+    frame["security_name"] = frame["security_name"].astype(str).str.strip()
+    frame = frame[frame["symbol"].ne("") & frame["symbol"].ne("NAN")]
+    return {row["symbol"]: row["security_name"] for row in frame.drop_duplicates("symbol").to_dict("records")}
 
 
 def fetch_company(symbol, cache_dir):
@@ -100,7 +103,7 @@ def numeric(value):
         return None
 
 
-def facts_for_company(symbol, data):
+def facts_for_company(symbol, data, exchange_company_name=""):
     years = data.get("years", [])
     bases = data.get("b", {})
     # Prefer consolidated statements; use standalone only if consolidated has
@@ -129,7 +132,7 @@ def facts_for_company(symbol, data):
             if value is None:
                 continue
             records.append({
-                "ticker": symbol, "company_name": str(data.get("name") or symbol),
+                "ticker": symbol, "company_name": str(exchange_company_name or data.get("name") or symbol),
                 "exchange": "NSE", "metric": metric, "value": value,
                 "unit": "INR crore" if metric not in {"basic_eps", "diluted_eps"} else "INR per share",
                 "frame_year": fy_end, "fiscal_year": f"FY{fy_end-1}-{fy_end}",
@@ -148,7 +151,7 @@ def build(output_dir):
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     cache_dir = Path("data/annual_report_cache")
-    symbols = eligible_symbols(out / "market_universe.csv")
+    company_names = eligible_symbols(out / "market_universe.csv")\n    symbols = sorted(company_names)
     records, failures, missing, cache_hits, downloaded = [], [], [], 0, 0
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {pool.submit(fetch_company, symbol, cache_dir): symbol for symbol in symbols}
@@ -163,7 +166,7 @@ def build(output_dir):
                 if data is None:
                     missing.append(symbol)
                     continue
-                rows = facts_for_company(symbol, data)
+                rows = facts_for_company(symbol, data, company_names.get(symbol, ""))
                 if rows:
                     records.extend(rows)
                 else:
