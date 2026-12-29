@@ -33,6 +33,34 @@ Use compatible open-source projects as independently labelled providers and rese
 - Thresholds and weights are initial research hypotheses. They must be evaluated out-of-sample with corporate-action handling, realistic delivery costs, turnover, drawdown and survivorship controls before any claim of predictive value.
 - [VectorBT](https://github.com/polakowo/vectorbt) is retained as an optional isolated backtesting benchmark, not a runtime dependency or source of market facts. Integrate it only behind a reproducible adapter after compatibility, licensing and transaction-cost behaviour are checked.
 
+## Fincept Terminal, Awesome Quant and Machine Learning for Trading review
+
+These repositories are engineering and research references, not replacement market-data sources. Their projects are evaluated individually; no full desktop terminal or dependency bundle is copied into the lightweight NSE GitHub Pages runtime.
+
+| Reference | Reusable strengths | Licence / data boundary | Decision for this NSE project |
+|---|---|---|---|
+| [Fincept Terminal](https://github.com/Fincept-Corporation/FinceptTerminal) | Modular bounded contexts; provider/data connectors; local-first analytics; agent orchestration; paper-trading separation; portfolio, valuation and risk workspaces; MCP/tool integration patterns. | The open-source terminal is AGPL-3.0. Its network-use copyleft obligations can apply to a modified service. Third-party feeds and broker data have separate terms. | Architecture review only. Do not copy or link AGPL source into the public Pages codebase without a deliberate licence review. Reimplement compatible ideas independently. Its own public documentation says it does not supply NSE/BSE market data. |
+| [Awesome Quant](https://github.com/wilsonfreitas/awesome-quant) | Discovery index for specialist libraries: vectorbt/backtrader/zipline-reloaded for simulation; PyPortfolioOpt and QuantLib for allocation and pricing; data, indicators and time-series tooling. | A curated catalogue is not a single implementation or blanket licence for every linked project. Each selected dependency has its own licence, version, maintenance and data rights. | Use as a vetted shortlist, not a bulk install. Add a dependency only for a concrete tested need, with pinned version, licence record, CI compatibility and performance budget. |
+| [Machine Learning for Trading, 3rd edition](https://github.com/stefan-jansen/machine-learning-for-trading) | Point-in-time data engineering; market microstructure; feature engineering; forward-return/triple-barrier labels; purged walk-forward validation; baseline-vs-ML comparison; model explainability; multiple-testing controls; portfolio construction and transaction-cost-aware simulation. | Repository code is MIT; the book content is copyrighted and some bundled datasets have separate rights/attribution. MIT code does not grant rights to redistribute data. | Adopt methodology and independently implement only the necessary modules. Do not import book datasets into the public NSE product unless their individual terms expressly allow it. |
+
+### Prioritised implementation roadmap
+
+1. **Data foundation:** add point-in-time identifiers, corporate-action-aware return series, data-quality assertions, source lineage and a DuckDB/Parquet research cache where it materially improves build speed. Keep current canonical NSE files and issuer evidence unchanged.
+2. **Backtest integrity:** build a deterministic daily event-driven simulator with next-session execution, no same-bar look-ahead, realistic Indian delivery brokerage/taxes/slippage, liquidity constraints, delisted/survivorship controls and immutable run manifests.
+3. **Walk-forward evaluation:** expanding/rolling time splits, purged/embargoed validation where labels overlap, untouched final holdout, benchmark comparisons, turnover, exposure, drawdown, hit-rate confidence intervals and Deflated Sharpe / multiple-testing safeguards.
+4. **Portfolio and risk:** add covariance-aware allocation, risk parity / hierarchical risk parity comparisons, concentration limits, volatility targeting, stress scenarios and portfolio-level drawdown controls. Keep outputs as research allocations, not orders.
+5. **Machine-learning layer:** start with naive and linear baselines (ridge/logistic/elastic net); add gradient-boosted trees only if they beat baselines out-of-sample. Add calibration, uncertainty, feature importance and drift checks. Deep learning, RL and LLM-generated trade signals are not default production choices.
+6. **Macro and alternative context:** optional public FRED / World Bank / IMF connectors may enrich macro context, stored separately from NSE security facts with provider, retrieval date, units and revision metadata. No macro series is allowed to silently fill missing company fundamentals.
+7. **Paper simulation:** only after the simulator and audit log are validated. Keep it isolated from live brokers and from the static public site; no order placement or credential exposure.
+
+### Candidate dependency policy
+
+- **Backtesting:** benchmark vectorbt against our deterministic event-driven engine; consider backtrader or zipline-reloaded only if their execution model and maintenance fit the daily NSE workflow. Avoid installing multiple overlapping frameworks in the production workflow.
+- **Portfolio optimisation:** evaluate PyPortfolioOpt-style mean-variance / HRP methods against equal-weight and volatility-scaled baselines. Include estimation-error and turnover penalties.
+- **Pricing and derivatives:** QuantLib is a candidate for independently tested options, fixed-income and curve calculations; do not add it to the Pages build until there is a concrete supported use case and dependency footprint review.
+- **Storage:** DuckDB/Parquet is a candidate local research layer, not a replacement for canonical versioned NSE artifacts.
+- **ML:** scikit-learn linear baselines first; optional LightGBM/XGBoost/CatBoost only after leakage-safe walk-forward evidence. Heavy neural frameworks are opt-in research dependencies, not core runtime requirements.
+
 ## Canonical source hierarchy
 
 1. Original issuer annual reports, quarterly results and official company disclosures, with document URL, page, publication date, basis, currency, units and checksum.

@@ -36,7 +36,8 @@ def main():
             "fundamentals": data.get("fundamentals", {"status": "not_built", "companies": {}}),
             "supply_chain": data.get("supply_chain", {"coverage": {}, "data_note": "Not supplied"}),
             "market_structure": data.get("market_structure", {"status": "not_built", "companies": {}}),
-            "market_regime": data.get("market_regime", {"status": "not_built", "current_regime": "TRANSITION"})
+            "market_regime": data.get("market_regime", {"status": "not_built", "current_regime": "TRANSITION"}),
+            "strategy_research": data.get("strategy_research", {"status": "not_built", "strategies": {}})
         },
         "terminal_global.json": {
             "global_companies": data.get("global_companies", []),
@@ -54,6 +55,21 @@ def main():
     html = INDEX.read_text(encoding="utf-8")
     loader = r'''
 var terminalModulePromises={},terminalModuleLoaded={},R={};
+function renderStrategyLab(){
+ var p=R.strategy_research||{},strategies=p.strategies||{},root=document.getElementById("strategyLabContent"),note=document.getElementById("strategyLabNote");
+ if(!root)return;
+ var labels={momentum:"Momentum",mean_reversion:"Mean reversion",trend_following:"Trend following",pairs_trading:"Pairs trading",breakout:"Breakout",market_making:"Market making"};
+ var keys=["momentum","mean_reversion","trend_following","pairs_trading","breakout","market_making"];
+ root.innerHTML=keys.map(function(k){
+  var x=strategies[k]||{},status=x.status||"not_built",count=x.signals!=null?x.signals:x.candidate_pairs;
+  var state=status==="screen_available"?"Screen available":status==="candidate_screen_only"?"Candidate screen only":status==="blocked_missing_order_book_data"?"Order-book data required":"Not built";
+  var detail=x.description||"No methodology supplied.";
+  return "<div class='card'><div class='eyebrow'>"+labels[k]+"</div><b>"+state+"</b><div class='kpi'>"+(count==null?"—":Number(count).toLocaleString())+"</div><p class='note'>"+esc(detail)+"</p></div>";
+ }).join("");
+ var pairs=strategies.pairs_trading&&strategies.pairs_trading.pairs||[];
+ var pairText=pairs.slice(0,5).map(function(x){return x.symbol_a+" / "+x.symbol_b+" · spread z "+x.spread_zscore_126d}).join(" | ");
+ if(note)note.textContent=(p.as_of?"As of "+p.as_of+". ":"")+(pairText?"Pairs candidates: "+pairText+". ":"")+"Backtest, walk-forward and transaction-cost validation: "+((p.validation||{}).historical_backtest||"not confirmed")+". "+(p.guardrails||"Research screens only; not validated trading strategies.");
+}
 function ensureTerminalModule(name){
  if(terminalModuleLoaded[name])return Promise.resolve(true);
  if(terminalModulePromises[name])return terminalModulePromises[name];
@@ -88,7 +104,7 @@ function ensureTerminalModule(name){
    var expiries=Array.from(new Set((F.oi||[]).map(function(x){return String(x.expiry)}))).sort();
    if(oe){oe.innerHTML="<option value=''>All expiries</option>"+expiries.map(function(x){return "<option>"+esc(x)+"</option>"}).join("");oe.onchange=oiTable;}
   }else if(name==="global"){G=d;renderGlobalDirectory();renderGlobalFinancials();
-  }else if(name==="research"){R=d;if(selectedCompany&&document.getElementById("company")&&document.getElementById("company").classList.contains("active"))drawCompany(selectedCompany);}
+  }else if(name==="research"){R=d;renderStrategyLab();if(selectedCompany&&document.getElementById("company")&&document.getElementById("company").classList.contains("active"))drawCompany(selectedCompany);}
   terminalModuleLoaded[name]=true;
   return true;
  }).catch(function(e){terminalModulePromises[name]=null;console.error("Deferred "+name+" data unavailable:",e);return false;});
@@ -122,7 +138,7 @@ function ensureTerminalModule(name){
 '''
     html = replace_once(html, 'function openTab(id){document.querySelectorAll(".tab")', loader + '\nfunction openTab(id){document.querySelectorAll(".tab")', "tab loader insertion")
     old_open = 'function openTab(id){document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});var target=document.getElementById(id);if(target)target.classList.add("active");document.querySelectorAll(".side-link[data-tab]").forEach(function(b){b.classList.toggle("active",b.dataset.tab===id)});if(id==="technical")drawTech();if(id==="company"&&selectedCompany)drawCompany(selectedCompany)}'
-    new_open = 'function openTab(id){document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});var target=document.getElementById(id);if(target)target.classList.add("active");document.querySelectorAll(".side-link[data-tab]").forEach(function(b){b.classList.toggle("active",b.dataset.tab===id)});if(id==="universe"||id==="company"||id==="ai-desk")ensureTerminalModule("universe");if(id==="global")ensureTerminalModule("global");if(id==="fo")ensureTerminalModule("derivatives");if(id==="company"){Promise.all([ensureTerminalModule("universe"),ensureTerminalModule("research")]).then(function(results){if(results.every(Boolean)&&selectedCompany)drawCompany(selectedCompany);});}if(id==="technical")drawTech();}'
+    new_open = 'function openTab(id){document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active")});var target=document.getElementById(id);if(target)target.classList.add("active");document.querySelectorAll(".side-link[data-tab]").forEach(function(b){b.classList.toggle("active",b.dataset.tab===id)});if(id==="universe"||id==="company"||id==="ai-desk")ensureTerminalModule("universe");if(id==="global")ensureTerminalModule("global");if(id==="overview")ensureTerminalModule("research");if(id==="fo")ensureTerminalModule("derivatives");if(id==="company"){Promise.all([ensureTerminalModule("universe"),ensureTerminalModule("research")]).then(function(results){if(results.every(Boolean)&&selectedCompany)drawCompany(selectedCompany);});}if(id==="technical")drawTech();}'
     html = replace_once(html, old_open, new_open, "openTab replacement")
 
     old_search = 'document.getElementById("globalSearch").addEventListener("input",function(){updateSearchSuggestions(this.value)});'
