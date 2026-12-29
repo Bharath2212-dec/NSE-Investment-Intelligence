@@ -156,11 +156,47 @@ def build(output_dir="output"):
     annual_path = out / "annual_report_financials.json"
     annual_payload = json.loads(annual_path.read_text(encoding="utf-8")) if annual_path.exists() else {}
     annual_companies = annual_payload.get("companies", {}) if isinstance(annual_payload, dict) else {}
+
+    # Reconcile the independent NSE XBRL feed without overwriting extracted
+    # annual-report values. Raw concepts remain unmapped until taxonomy-aware
+    # validation is implemented; source, period, context, units and filing URL
+    # are retained so later mapping can be audited.
+    xbrl_path = out / "nse_financial_facts.json"
+    xbrl_facts = json.loads(xbrl_path.read_text(encoding="utf-8")) if xbrl_path.exists() else []
+    xbrl_by_symbol = {}
+    for fact in xbrl_facts if isinstance(xbrl_facts, list) else []:
+        symbol_key = str(fact.get("symbol", "")).strip().upper()
+        if symbol_key:
+            xbrl_by_symbol.setdefault(symbol_key, []).append(fact)
+
     annual_imported = 0
+    xbrl_matched_companies = 0
+    xbrl_matched_facts = 0
+    xbrl_unmatched_symbols = sorted(set(xbrl_by_symbol) - {str(x).upper() for x in annual_companies})
     pe_calculated = 0
     for symbol, company in annual_companies.items():
         converted = annual_dataset_company(company)
         if converted:
+            matched_xbrl = xbrl_by_symbol.get(str(symbol).upper(), [])
+            if matched_xbrl:
+                xbrl_matched_companies += 1
+                xbrl_matched_facts += len(matched_xbrl)
+            converted["source_reconciliation"] = {
+                "match_key": "NSE symbol; statement basis, context, period and unit retained per fact",
+                "annual_dataset": {
+                    "source": company.get("source"),
+                    "source_url": company.get("source_url"),
+                    "dataset_commit": company.get("dataset_commit"),
+                    "license": company.get("dataset_license"),
+                },
+                "nse_official_xbrl": {
+                    "status": "raw_facts_attached" if matched_xbrl else "no_matched_facts",
+                    "facts_count": len(matched_xbrl),
+                    "facts": matched_xbrl,
+                    "mapping_status": "NOT_MAPPED_TO_STANDARD_METRICS",
+                },
+                "conflict_policy": "No source overwrites another. Raw XBRL is retained separately; conflicting facts require taxonomy, period, basis and unit reconciliation before calculation.",
+            }
             market = market_prices.get(str(symbol).upper())
             eps = number(converted.get("reported_facts", {}).get("eps"))
             pe_value = None
@@ -192,6 +228,14 @@ def build(output_dir="output"):
                               "INTEREST COVERAGE", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN"],
         "valuation_ratios_waiting_for_market_inputs": ["EV/EBITDA", "P/B", "P/S"],
         "annual_eps_pe_companies_calculated": pe_calculated,
+        "official_nse_xbrl": {
+            "raw_fact_count": len(xbrl_facts) if isinstance(xbrl_facts, list) else 0,
+            "companies_matched_to_annual_dataset": xbrl_matched_companies,
+            "matched_raw_facts": xbrl_matched_facts,
+            "symbols_without_annual_dataset_match": xbrl_unmatched_symbols,
+            "standardised_metric_mapping": "not_yet_implemented; raw facts preserved without guessing taxonomy mappings",
+        },
+        "source_reconciliation_policy": "Public CC BY 4.0 annual-report extractions and official NSE XBRL are retained as separate evidence layers. No silent overwrite or unit/basis/period coercion is performed.",
         "pe_methodology": "P/E is calculated only where positive, unflagged annual EPS and a dated NSE EOD close both exist. It is annual-EPS P/E, not TTM P/E. P/B, P/S and EV/EBITDA remain null until shares and required balance-sheet / TTM inputs are sourced and date-aligned.",
         "coverage_note": "NSE issuers use the attributed CC BY 4.0 annual-report extraction dataset where matched. Imported values do not include original PDF page citations in this pipeline and should be checked against issuer reports. Flagged years are excluded from ratios; valuation multiples remain null until aligned NSE market inputs exist.",
     }
