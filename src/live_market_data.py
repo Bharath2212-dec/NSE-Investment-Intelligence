@@ -72,6 +72,40 @@ def fetch_quote(symbol: str, api_key: str) -> dict:
     }
 
 
+
+def fetch_finnhub_quote(symbol: str, api_key: str) -> dict:
+    response = requests.get(
+        "https://finnhub.io/api/v1/quote",
+        params={"symbol": f"{symbol}.NS", "token": api_key},
+        timeout=TIMEOUT,
+        headers={"User-Agent": "NSE-Investment-Intelligence/1.0"},
+    )
+    response.raise_for_status()
+    payload = response.json()
+    price = _number(payload.get("c")) if isinstance(payload, dict) else None
+    if not price or price <= 0:
+        raise ValueError("Finnhub returned no usable NSE quote for " + symbol)
+    stamp = _number(payload.get("t"))
+    provider_time = datetime.fromtimestamp(stamp, timezone.utc).isoformat() if stamp else None
+    return {
+        "symbol": symbol,
+        "name": symbol,
+        "exchange": "NSE",
+        "currency": "INR",
+        "price": price,
+        "previous_close": _number(payload.get("pc")),
+        "change": _number(payload.get("d")),
+        "change_pct": _number(payload.get("dp")),
+        "open": _number(payload.get("o")),
+        "high": _number(payload.get("h")),
+        "low": _number(payload.get("l")),
+        "volume": None,
+        "provider_datetime": provider_time,
+        "provider_timestamp": stamp,
+        "provider": "Finnhub",
+        "history": [],
+    }
+
 def _number(value):
     try:
         return float(value) if value not in (None, "") else None
@@ -94,11 +128,12 @@ def build_report(previous_path: Path | None = None) -> dict:
     now = datetime.now(timezone.utc)
     generated = now.isoformat()
     allowed = os.getenv("NSE_MARKET_DATA_PUBLIC_DISPLAY_ALLOWED", "").strip().lower() in {"1", "true", "yes"}
-    api_key = os.getenv("TWELVE_DATA_API_KEY", "").strip()
+    twelve_key = os.getenv("TWELVE_DATA_API_KEY", "").strip()
+    finnhub_key = os.getenv("FINNHUB_API_KEY", "").strip()
     is_open = market_is_open(now)
     report = {
         "schema_version": 1,
-        "source": "Twelve Data",
+        "source": "Twelve Data with Finnhub fallback",
         "status": "market_closed" if not is_open else "awaiting_credentials",
         "price_mode": "provider_quote_polling_snapshot",
         "generated_at_utc": generated,
@@ -109,7 +144,7 @@ def build_report(previous_path: Path | None = None) -> dict:
         "symbols_requested": symbols_from_env(),
         "quotes": [],
         "errors": [],
-        "message": "Provider quote timestamps and exchange delays depend on the account plan. This is not an exchange-certified websocket feed.",
+        "message": "Provider timestamps and exchange delays depend on the account plan. This is not an exchange-certified websocket feed.",
     }
     if not allowed:
         report["status"] = "awaiting_redistribution_permission"
@@ -117,17 +152,32 @@ def build_report(previous_path: Path | None = None) -> dict:
         return report
     if not is_open:
         return report
-    if not api_key:
+    if not twelve_key and not finnhub_key:
         report["status"] = "awaiting_credentials"
-        report["message"] = "Add TWELVE_DATA_API_KEY to repository Actions secrets."
+        report["message"] = "Add TWELVE_DATA_API_KEY or FINNHUB_API_KEY to repository Actions secrets."
         return report
 
     quotes = []
     for symbol in symbols_from_env():
-        try:
-            quotes.append(fetch_quote(symbol, api_key))
-        except (requests.RequestException, ValueError, TypeError) as exc:
-            report["errors"].append({"symbol": symbol, "error": str(exc)[:180]})
+        quote = None
+        errors = []
+        if twelve_key:
+            try:
+                quote = fetch_quote(symbol, twelve_key)
+                quote["provider"] = "Twelve Data"
+            except (requests.RequestException, ValueError, TypeError) as exc:
+                errors.append("Twelve Data: " + str(exc)[:140])
+        if quote is None and finnhub_key:
+            try:
+                quote = fetch_finnhub_quote(symbol, finnhub_key)
+            except (requests.RequestException, ValueError, TypeError) as exc:
+                errors.append("Finnhub: " + str(exc)[:140])
+        if quote is not None:
+            if errors:
+                quote["fallback_note"] = "; ".join(errors)
+            quotes.append(quote)
+        elif errors:
+            report["errors"].append({"symbol": symbol, "error": "; ".join(errors)[:240]})
     previous = {}
     if previous_path and previous_path.exists():
         try:
