@@ -8,6 +8,13 @@ on:
       - "tests/**"
       - "requirements.txt"
       - ".github/workflows/**"
+  push:
+    branches: [openbb-nse-integration]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "requirements.txt"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
