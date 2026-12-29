@@ -55,6 +55,10 @@ class NSEAnnualReportImporterTests(unittest.TestCase):
         self.assertTrue(all(r["reporting_basis"] == "standalone" for r in rows))
         self.assertEqual(rows[0]["value"], 75)
 
+    def test_fiscal_year_matching_supports_short_and_full_year_labels(self):
+        self.assertEqual(MODULE.normalize_fiscal_year("2024-25"), "20242025")
+        self.assertEqual(MODULE.normalize_fiscal_year("FY2024-2025"), "20242025")
+
     def test_missing_company_financials_produce_no_facts(self):
         self.assertEqual(MODULE.facts_for_company("EMPTY", {"years": [], "b": {}}), [])
 
