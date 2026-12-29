@@ -57,7 +57,7 @@ def session():
 
 def eligible_symbols(universe_path):
     frame = pd.read_csv(universe_path, low_memory=False).fillna("")
-    required = {"symbol", "instrument_type", "asset_class", "series"}
+    required = {"symbol", "security_name", "instrument_type", "asset_class", "series"}
     if not required.issubset(frame.columns):
         raise ValueError(f"market_universe.csv missing columns: {sorted(required-set(frame.columns))}")
     frame = frame[
