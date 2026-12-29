@@ -135,7 +135,7 @@ def calculate_company(facts):
                   inputs=["market capitalisation", "revenue"]),
         ]
         unit = next((str(f.get("unit")) for f in current.values() if f.get("unit")), "reported currency")
-        filing = next((f for f in current.values() if f.get("filing_url")), {})
+        filing = next((f for f in current.values() if f.get("filing_url") or f.get("source_api_url")), {})
         reported = {k: v(k) for k in sorted(current)}
         series.append({
             "fiscal_year": year,
@@ -144,7 +144,7 @@ def calculate_company(facts):
             "ratios": ratios,
             "filed_date": max((str(f.get("filed_date") or "") for f in current.values()), default=""),
             "source": filing.get("source") or "Filing-linked reported facts",
-            "source_url": filing.get("filing_url") or "",
+            "source_url": filing.get("filing_url") or filing.get("source_api_url") or "",
         })
 
     latest = series[-1]
