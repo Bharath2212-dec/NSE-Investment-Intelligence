@@ -1,8 +1,11 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import pandas as pd
 
-from src.build_market_regime import FACTOR_WEIGHTS, build_regime_frame, classify_regime
+from src.build_market_regime import FACTOR_WEIGHTS, build, build_regime_frame, classify_regime
 
 
 class AdaptiveMarketRegimeTests(unittest.TestCase):
@@ -16,6 +19,21 @@ class AdaptiveMarketRegimeTests(unittest.TestCase):
     def test_factor_weights_are_normalised(self):
         for regime, weights in FACTOR_WEIGHTS.items():
             self.assertAlmostEqual(sum(weights.values()), 1.0, places=8, msg=regime)
+
+    def test_build_writes_valid_json_with_warmup_nulls(self):
+        dates = pd.bdate_range("2025-01-01", periods=25)
+        rows = []
+        for symbol in ("AAA", "BBB"):
+            for i, day in enumerate(dates):
+                rows.append({"trading_date": day, "symbol": symbol, "series": "EQ", "close": 100 + i})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "equities.csv"
+            pd.DataFrame(rows).to_csv(source, index=False)
+            payload = build(source, root / "out")
+            stored = json.loads((root / "out" / "market_regime.json").read_text(encoding="utf-8"))
+            self.assertEqual(stored["current_regime"], payload["current_regime"])
+            self.assertEqual(len(stored["regime_history"]), 25)
 
     def test_market_frame_uses_only_eq_series(self):
         dates = pd.bdate_range("2025-01-01", periods=100)
