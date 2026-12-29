@@ -27,10 +27,14 @@ class NSEAnnualReportImporterTests(unittest.TestCase):
                 },
             },
         }
-        rows = MODULE.facts_for_company("RELIANCE", company, "Reliance Industries Limited")
+        reports = {"20242025": {"report_date": "2025-08-01", "source_url": "https://nse.example/annual-report.pdf", "source_title": "Reliance FY25 Annual Report"}}
+        rows = MODULE.facts_for_company("RELIANCE", company, "Reliance Industries Limited", reports)
         revenue_2025 = next(r for r in rows if r["metric"] == "revenue" and r["frame_year"] == 2025)
         self.assertEqual(revenue_2025["value"], 1200)
         self.assertEqual(revenue_2025["company_name"], "Reliance Industries Limited")
+        self.assertEqual(revenue_2025["filing_url"], "https://nse.example/annual-report.pdf")
+        self.assertEqual(revenue_2025["filed_date"], "2025-08-01")
+        self.assertEqual(revenue_2025["filing_title"], "Reliance FY25 Annual Report")
         self.assertEqual(revenue_2025["reporting_basis"], "consolidated")
         self.assertEqual(revenue_2025["unit"], "INR crore")
         self.assertIn("PhdSatyam/Phddata", revenue_2025["source"])
