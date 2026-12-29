@@ -25,7 +25,7 @@ HEADERS = {
 MAX_REFRESH_PER_RUN = 50
 MAX_PDFS_PER_COMPANY = 3
 MAX_PDF_BYTES = 30 * 1024 * 1024
-EXTRACTOR_VERSION = 4
+EXTRACTOR_VERSION = 5
 NSE_HOME = "https://www.nseindia.com"
 NSE_ANNUAL_REPORT_API = "https://www.nseindia.com/api/annual-reports"
 NSE_BRSR_API = "https://www.nseindia.com/api/corporate-filings-business-sustainability-reports"
@@ -135,8 +135,10 @@ def nse_filing_documents(session, symbol, company_name):
                 title = clean(item.get("companyName") or item.get("title") or item.get("fileName") or f"{company_name} {source_type}")
                 fy1 = clean(item.get("fromYr") or item.get("fromYear") or item.get("from_year"))
                 fy2 = clean(item.get("toYr") or item.get("toYear") or item.get("to_year"))
+                report_date = clean(item.get("disseminationDateTime") or item.get("broadcast_dttm") or item.get("date") or "")
                 documents.append({"url": url, "title": title, "host": urlparse(url).netloc.lower(),
-                                  "source_type": source_type, "fiscal_year": f"{fy1}-{fy2}" if fy1 or fy2 else ""})
+                                  "source_type": source_type, "fiscal_year": f"{fy1}-{fy2}" if fy1 or fy2 else "",
+                                  "report_date": report_date})
         except (requests.RequestException, ValueError) as exc:
             print(f"NSE {source_type} {symbol}: {clean(exc)[:120]}")
     unique, seen = [], set()
@@ -450,7 +452,7 @@ def run(output_dir):
                     all_sources.append({
                         "company_symbol": symbol, "source_type": doc.get("source_type", "discovered_annual_report_or_BRSR"),
                         "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": doc.get("fiscal_year", ""),
-                        "source_status": "cached_extraction"
+                        "report_date": doc.get("report_date", ""), "source_status": "cached_extraction"
                     })
                 if index % 25 == 0:
                     print(f"Discovery progress: {index}/{len(companies)} companies")
@@ -468,8 +470,8 @@ def run(output_dir):
                 for doc in docs:
                     all_sources.append({
                         "company_symbol": symbol, "source_type": "discovered_annual_report_or_BRSR",
-                        "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": "",
-                        "source_status": "stale_cache_candidates_suppressed" if cache_version != EXTRACTOR_VERSION else "stale_cached_not_refreshed"
+                        "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": doc.get("fiscal_year", ""),
+                        "report_date": doc.get("report_date", ""), "source_status": "stale_cache_candidates_suppressed" if cache_version != EXTRACTOR_VERSION else "stale_cached_not_refreshed"
                     })
                 continue
             if not docs and nse_ready:
@@ -487,7 +489,7 @@ def run(output_dir):
             source = {
                 "company_symbol": symbol, "source_type": doc.get("source_type", "discovered_annual_report_or_BRSR"),
                 "source_url": doc["url"], "source_title": doc["title"], "fiscal_year": doc.get("fiscal_year", ""),
-                "source_status": "discovered_not_yet_verified"
+                "report_date": doc.get("report_date", ""), "source_status": "discovered_not_yet_verified"
             }
             all_sources.append(source)
             candidates, evidence, status = extract_pdf(symbol, name, doc, session)
@@ -509,7 +511,7 @@ def run(output_dir):
     manual = pd.read_csv(rel_path).fillna("").to_dict("records") if rel_path.exists() else []
     candidate_columns = ["company_symbol","company_name","counterparty","relationship_type","segment","product_or_service","geography","value","value_currency","share_pct","fiscal_year","source_url","source_title","source_page","evidence_excerpt","confidence","disclosure_status"]
     evidence_columns = ["company_symbol","company_name","document_url","document_title","page_number","evidence_type","relationship_type_hint","evidence_excerpt","review_status"]
-    source_columns = ["company_symbol","source_type","source_url","source_title","fiscal_year","source_status"]
+    source_columns = ["company_symbol","source_type","source_url","source_title","fiscal_year","report_date","source_status"]
     write_csv(BASE / "relationships_candidates.csv", all_candidates, candidate_columns)
     write_csv(BASE / "disclosure_evidence.csv", all_evidence, evidence_columns)
     write_csv(BASE / "discovered_sources.csv", all_sources, source_columns)

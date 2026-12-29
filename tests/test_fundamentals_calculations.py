@@ -52,6 +52,17 @@ class FundamentalsCalculationTests(unittest.TestCase):
         self.assertAlmostEqual(ratios["FREE CASH FLOW"]["company_value"], 150)
         self.assertAlmostEqual(ratios["FCF MARGIN"]["company_value"], 12.5)
 
+    def test_missing_debt_component_is_not_assumed_to_be_zero(self):
+        facts = [
+            {"metric": "short_term_debt", "value": 20, "fiscal_year": "2024", "ticker": "DEBT"},
+            {"metric": "shareholders_equity", "value": 100, "fiscal_year": "2024", "ticker": "DEBT"},
+            {"metric": "cash_and_equivalents", "value": 10, "fiscal_year": "2024", "ticker": "DEBT"},
+        ]
+        result = calculate_company(facts)
+        ratios = {r["name"]: r for r in result["key_ratios"]["data"]}
+        self.assertIsNone(ratios["DEBT / EQUITY"]["company_value"])
+        self.assertIsNone(ratios["NET DEBT"]["company_value"])
+
     def test_market_valuation_is_not_fabricated(self):
         result = calculate_company(self.facts)
         ratios = {r["name"]: r for r in result["key_ratios"]["data"]}

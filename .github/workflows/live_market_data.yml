@@ -1,0 +1,66 @@
+name: NSE Live Market Quote Snapshots
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 3-10 * * 1-5"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nse-live-market-snapshots
+  cancel-in-progress: false
+
+jobs:
+  refresh-quotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout application source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Checkout public market-data branch
+        uses: actions/checkout@v4
+        with:
+          ref: market-data
+          path: market-data-branch
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install quote connector dependency
+        run: pip install requests
+      - name: Fetch licensed NSE quote snapshots
+        env:
+          TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          NSE_MARKET_DATA_PUBLIC_DISPLAY_ALLOWED: ${{ secrets.NSE_MARKET_DATA_PUBLIC_DISPLAY_ALLOWED }}
+          NSE_LIVE_SYMBOLS: ${{ vars.NSE_LIVE_SYMBOLS }}
+        run: |
+          python src/live_market_data.py --output output/live_market_data.json --previous market-data-branch/live_market_data.json
+      - name: Publish latest quote snapshot
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          new = json.loads(Path("output/live_market_data.json").read_text())
+          old_path = Path("market-data-branch/live_market_data.json")
+          old = json.loads(old_path.read_text()) if old_path.exists() else {}
+          if not new.get("quotes") and old.get("status") == new.get("status") and old.get("message") == new.get("message"):
+              print("No published quote or status change; skip a redundant data-branch commit.")
+              raise SystemExit(0)
+          PY
+          cp output/live_market_data.json market-data-branch/live_market_data.json
+          cd market-data-branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live_market_data.json
+          if git diff --cached --quiet; then
+            echo "No market snapshot changes to publish."
+          else
+            git commit -m "Refresh NSE market quote snapshot"
+            git push origin HEAD:market-data
+          fi

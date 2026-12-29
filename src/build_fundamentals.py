@@ -85,7 +85,8 @@ def calculate_company(facts):
         inventory = v("inventory")
         short_debt = v("short_term_debt")
         long_debt = v("long_term_debt")
-        debt = (short_debt or 0) + (long_debt or 0) if short_debt is not None or long_debt is not None else None
+        # Do not treat an undisclosed debt component as zero: total debt and net debt require both reported components.
+        debt = short_debt + long_debt if short_debt is not None and long_debt is not None else None
         ocf = v("operating_cash_flow")
         capex = v("capital_expenditure")
         interest = v("interest_expense")
@@ -134,9 +135,30 @@ def calculate_company(facts):
             ratio("P/S", None, unit="x", formula="Market capitalisation / revenue",
                   inputs=["market capitalisation", "revenue"]),
         ]
-        unit = next((str(f.get("unit")) for f in current.values() if f.get("unit")), "reported currency")
-        filing = next((f for f in current.values() if f.get("filing_url")), {})
+        units = [str(f.get("unit")) for f in current.values() if f.get("unit")]
+        # Statement-level currency must not be inferred from the first alphabetic
+        # metric: EPS is per share while financial-statement values are INR crore.
+        unit = "INR crore" if "INR crore" in units else (units[0] if units else "reported currency")
+        filing = next((f for f in current.values() if f.get("filing_url") or f.get("source_api_url")), {})
+        basis = next((str(f.get("reporting_basis")) for f in current.values() if f.get("reporting_basis")), "")
+        provenance = next((str(f.get("extraction_provenance")) for f in current.values() if f.get("extraction_provenance")), "")
         reported = {k: v(k) for k in sorted(current)}
+        fact_provenance = {
+            metric: {
+                "source": fact.get("source", ""),
+                "source_url": fact.get("filing_url") or fact.get("source_api_url") or "",
+                "filing_url": fact.get("filing_url") or "",
+                "filing_title": fact.get("filing_title") or "",
+                "related_report_url": fact.get("related_report_url") or "",
+                "related_report_date": fact.get("related_report_date") or "",
+                "related_report_title": fact.get("related_report_title") or "",
+                "unit": fact.get("unit", ""),
+                "reporting_basis": fact.get("reporting_basis", ""),
+                "filed_date": fact.get("filed_date", ""),
+                "extraction_provenance": fact.get("extraction_provenance", ""),
+            }
+            for metric, fact in current.items()
+        }
         series.append({
             "fiscal_year": year,
             "currency": unit,
@@ -144,7 +166,10 @@ def calculate_company(facts):
             "ratios": ratios,
             "filed_date": max((str(f.get("filed_date") or "") for f in current.values()), default=""),
             "source": filing.get("source") or "Filing-linked reported facts",
-            "source_url": filing.get("filing_url") or "",
+            "source_url": filing.get("filing_url") or filing.get("source_api_url") or "",
+            "reporting_basis": basis,
+            "extraction_provenance": provenance,
+            "reported_fact_provenance": fact_provenance,
         })
 
     latest = series[-1]
@@ -159,6 +184,9 @@ def calculate_company(facts):
         "source": latest["source"],
         "source_url": latest["source_url"],
         "filed_date": latest["filed_date"],
+        "reporting_basis": latest.get("reporting_basis", ""),
+        "extraction_provenance": latest.get("extraction_provenance", ""),
+        "reported_fact_provenance": latest.get("reported_fact_provenance", {}),
         "methodology": "Ratios calculated from reported annual facts. Ratios requiring unavailable inputs remain null; no values are estimated.",
     }
 

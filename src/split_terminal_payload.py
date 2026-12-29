@@ -34,7 +34,8 @@ def main():
         },
         "terminal_research.json": {
             "fundamentals": data.get("fundamentals", {"status": "not_built", "companies": {}}),
-            "supply_chain": data.get("supply_chain", {"coverage": {}, "data_note": "Not supplied"})
+            "supply_chain": data.get("supply_chain", {"coverage": {}, "data_note": "Not supplied"}),
+            "peer_valuation": data.get("peer_valuation", {"status": "not_built", "peer_groups": [], "company_valuations": {}})
         },
         "terminal_global.json": {
             "global_companies": data.get("global_companies", []),
