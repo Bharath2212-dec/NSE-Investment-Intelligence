@@ -44,7 +44,7 @@ def eligible_companies(path):
 
 def number(value):
     try:
-        result=float(value); return result if math.isfinite(result) else None
+        result=float(str(value).replace(",","")); return result if math.isfinite(result) else None
     except (TypeError,ValueError): return None
 
 def parse_quote(symbol,company_name,payload,checked_at):
@@ -95,6 +95,11 @@ def build(output_dir):
                                  "source_status":f"unavailable: {type(exc).__name__}"}
             print(f"NSE classification {symbol} unavailable: {str(exc)[:120]}")
         time.sleep(0.12)
+    for symbol,name,path,old in refresh:
+        if symbol not in cache:
+            cache[symbol]=old or {"symbol":symbol,"company_name":name,"isin":"","macro_sector":"","sector":"",
+                                  "industry":"","basic_industry":"","face_value":None,"issued_size":None,"last_price":None,
+                                  "source_url":f"{QUOTE_URL}?symbol={symbol}","checked_at":"","source_status":"pending_refresh"}
     for symbol,name,path,old in stale[len(refresh):]:
         if old: cache[symbol]=old
         else: cache[symbol]={"symbol":symbol,"company_name":name,"isin":"","macro_sector":"","sector":"","industry":"",
