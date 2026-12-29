@@ -35,6 +35,7 @@ jobs:
       - name: Fetch licensed NSE quote snapshots
         env:
           TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           NSE_MARKET_DATA_PUBLIC_DISPLAY_ALLOWED: ${{ secrets.NSE_MARKET_DATA_PUBLIC_DISPLAY_ALLOWED }}
           NSE_LIVE_SYMBOLS: ${{ vars.NSE_LIVE_SYMBOLS }}
         run: |
