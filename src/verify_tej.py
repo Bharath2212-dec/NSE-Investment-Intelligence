@@ -24,9 +24,11 @@ def normalize_local(frame: pl.DataFrame) -> pl.DataFrame:
 def normalize_tej(frame: pl.DataFrame) -> pl.DataFrame:
     missing = REQUIRED_TEJ - set(frame.columns)
     if missing: raise ValueError(f"TejHQ file is missing columns: {sorted(missing)}")
+    date_expr = (pl.col("date").str.to_date("%Y-%m-%d", strict=False)
+                 if frame.schema["date"] == pl.String else pl.col("date").cast(pl.Date, strict=False))
     return (frame.filter(pl.col("series").cast(pl.Utf8).str.to_uppercase() == "EQ")
         .with_columns([
-            pl.col("date").cast(pl.Date, strict=False), pl.col("close").cast(pl.Float64, strict=False),
+            date_expr, pl.col("close").cast(pl.Float64, strict=False),
             pl.col("symbol").cast(pl.Utf8).str.strip_chars().str.to_uppercase()])
         .filter(pl.col("date").is_not_null() & pl.col("close").is_not_null() & (pl.col("close") > 0))
         .select(["date","symbol","close"]).unique(subset=["date","symbol"], keep="last"))
