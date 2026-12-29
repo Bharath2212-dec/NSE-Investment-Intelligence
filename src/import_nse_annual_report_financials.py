@@ -151,9 +151,11 @@ def facts_for_company(symbol, data, exchange_company_name="", report_sources=Non
                 "unit": "INR crore" if metric not in {"basic_eps", "diluted_eps"} else "INR per share",
                 "frame_year": fy_end, "fiscal_year": fiscal_year,
                 "fiscal_period": "FY", "period_start": f"{fy_end-1}-04-01",
-                "period_end": f"{fy_end}-03-31", "filed_date": str(report.get("report_date") or ""),
-                "form": "Annual report extraction", "filing_url": str(report.get("source_url") or ""),
-                "filing_title": str(report.get("source_title") or ""),
+                "period_end": f"{fy_end}-03-31", "filed_date": "",
+                "form": "Annual report extraction", "filing_url": "",
+                "related_report_url": str(report.get("source_url") or ""),
+                "related_report_date": str(report.get("report_date") or ""),
+                "related_report_title": str(report.get("source_title") or ""),
                 "source_api_url": f"{UPSTREAM}/{REVISION}/data/f/{symbol}.json",
                 "source": f"PhdSatyam/Phddata annual-report extraction dataset ({LICENSE})",
                 "reporting_basis": selected_basis,
@@ -205,7 +207,7 @@ def build(output_dir):
     (out / "nse_annual_report_financials.json").write_text(
         json.dumps(records, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     covered = sorted({row["ticker"] for row in records})
-    primary_filing_companies = sorted({row["ticker"] for row in records if row.get("filing_url") and row.get("filed_date")})
+    related_report_companies = sorted({row["ticker"] for row in records if row.get("related_report_url") and row.get("related_report_date")})
     status = {
         "status": "available" if records else "unavailable",
         "source": "PhdSatyam/Phddata public NSE annual-report extraction dataset",
