@@ -136,7 +136,20 @@ def calculate_company(facts):
         ]
         unit = next((str(f.get("unit")) for f in current.values() if f.get("unit")), "reported currency")
         filing = next((f for f in current.values() if f.get("filing_url") or f.get("source_api_url")), {})
+        basis = next((str(f.get("reporting_basis")) for f in current.values() if f.get("reporting_basis")), "")
+        provenance = next((str(f.get("extraction_provenance")) for f in current.values() if f.get("extraction_provenance")), "")
         reported = {k: v(k) for k in sorted(current)}
+        fact_provenance = {
+            metric: {
+                "source": fact.get("source", ""),
+                "source_url": fact.get("filing_url") or fact.get("source_api_url") or "",
+                "unit": fact.get("unit", ""),
+                "reporting_basis": fact.get("reporting_basis", ""),
+                "filed_date": fact.get("filed_date", ""),
+                "extraction_provenance": fact.get("extraction_provenance", ""),
+            }
+            for metric, fact in current.items()
+        }
         series.append({
             "fiscal_year": year,
             "currency": unit,
@@ -145,6 +158,9 @@ def calculate_company(facts):
             "filed_date": max((str(f.get("filed_date") or "") for f in current.values()), default=""),
             "source": filing.get("source") or "Filing-linked reported facts",
             "source_url": filing.get("filing_url") or filing.get("source_api_url") or "",
+            "reporting_basis": basis,
+            "extraction_provenance": provenance,
+            "reported_fact_provenance": fact_provenance,
         })
 
     latest = series[-1]
@@ -159,6 +175,9 @@ def calculate_company(facts):
         "source": latest["source"],
         "source_url": latest["source_url"],
         "filed_date": latest["filed_date"],
+        "reporting_basis": latest.get("reporting_basis", ""),
+        "extraction_provenance": latest.get("extraction_provenance", ""),
+        "reported_fact_provenance": latest.get("reported_fact_provenance", {}),
         "methodology": "Ratios calculated from reported annual facts. Ratios requiring unavailable inputs remain null; no values are estimated.",
     }
 
