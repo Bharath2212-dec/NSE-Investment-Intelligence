@@ -1,11 +1,21 @@
 {
   "schema_version": 1,
-  "status": "awaiting_credentials",
-  "source": "Twelve Data",
-  "price_mode": "unverified_provider_quote",
+  "status": "awaiting_redistribution_permission",
+  "source": "Twelve Data with Finnhub fallback",
+  "price_mode": "provider_quote_polling_snapshot",
   "generated_at_utc": null,
+  "market_timezone": "Asia/Kolkata",
   "market_open": null,
   "redistribution_allowed": false,
+  "polling_interval_minutes": 15,
+  "symbols_requested": [
+    "RELIANCE",
+    "TCS",
+    "HDFCBANK",
+    "ICICIBANK",
+    "INFY"
+  ],
   "quotes": [],
-  "message": "Live quote feed is not enabled until API credentials and public redistribution permission are configured."
+  "errors": [],
+  "message": "Prices are withheld until public redistribution rights are confirmed and NSE_MARKET_DATA_PUBLIC_DISPLAY_ALLOWED is enabled."
 }
