@@ -11,6 +11,8 @@ on:
       - ".github/workflows/data_engine.yml"
       - "src/build_supply_chain.py"
       - "src/build_fundamentals.py"
+      - "src/import_nse_annual_report_financials.py"
+      - "tests/test_nse_annual_report_import.py"
       - "tests/test_fundamentals_calculations.py"
       - "src/discover_supply_chain.py"
       - "src/quant_engine.py"
@@ -92,6 +94,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_supply_chain_search_fallback.py'
       - name: Test filing-based financial calculations
         run: python -m unittest discover -s tests -p 'test_fundamentals_calculations.py'
+      - name: Test NSE annual-report financial ingestion
+        run: python -m unittest discover -s tests -p 'test_nse_annual_report_import.py'
       - name: Test split-payload rewrite against generated terminal HTML
         run: |
           python - <<'PY'
