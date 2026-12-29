@@ -151,7 +151,8 @@ def build(output_dir):
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     cache_dir = Path("data/annual_report_cache")
-    company_names = eligible_symbols(out / "market_universe.csv")\n    symbols = sorted(company_names)
+    company_names = eligible_symbols(out / "market_universe.csv")
+    symbols = sorted(company_names)
     records, failures, missing, cache_hits, downloaded = [], [], [], 0, 0
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {pool.submit(fetch_company, symbol, cache_dir): symbol for symbol in symbols}
