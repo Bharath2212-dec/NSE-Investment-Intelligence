@@ -85,7 +85,7 @@ def calculate_company(facts):
         inventory = v("inventory")
         short_debt = v("short_term_debt")
         long_debt = v("long_term_debt")
-        debt = (short_debt or 0) + (long_debt or 0) if short_debt is not None or long_debt is not None else None
+        # Do not treat an undisclosed debt component as zero: total debt and net debt require both reported components.\n        debt = short_debt + long_debt if short_debt is not None and long_debt is not None else None
         ocf = v("operating_cash_flow")
         capex = v("capital_expenditure")
         interest = v("interest_expense")
