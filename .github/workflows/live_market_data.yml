@@ -42,6 +42,16 @@ jobs:
       - name: Publish latest quote snapshot
         run: |
           set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          new = json.loads(Path("output/live_market_data.json").read_text())
+          old_path = Path("market-data-branch/live_market_data.json")
+          old = json.loads(old_path.read_text()) if old_path.exists() else {}
+          if not new.get("quotes") and old.get("status") == new.get("status") and old.get("message") == new.get("message"):
+              print("No published quote or status change; skip a redundant data-branch commit.")
+              raise SystemExit(0)
+          PY
           cp output/live_market_data.json market-data-branch/live_market_data.json
           cd market-data-branch
           git config user.name "github-actions[bot]"
