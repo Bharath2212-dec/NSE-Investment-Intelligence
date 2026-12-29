@@ -134,7 +134,10 @@ def calculate_company(facts):
             ratio("P/S", None, unit="x", formula="Market capitalisation / revenue",
                   inputs=["market capitalisation", "revenue"]),
         ]
-        unit = next((str(f.get("unit")) for f in current.values() if f.get("unit")), "reported currency")
+        units = [str(f.get("unit")) for f in current.values() if f.get("unit")]
+        # Statement-level currency must not be inferred from the first alphabetic
+        # metric: EPS is per share while financial-statement values are INR crore.
+        unit = "INR crore" if "INR crore" in units else (units[0] if units else "reported currency")
         filing = next((f for f in current.values() if f.get("filing_url") or f.get("source_api_url")), {})
         basis = next((str(f.get("reporting_basis")) for f in current.values() if f.get("reporting_basis")), "")
         provenance = next((str(f.get("extraction_provenance")) for f in current.values() if f.get("extraction_provenance")), "")
