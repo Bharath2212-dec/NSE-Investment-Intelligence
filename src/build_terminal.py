@@ -19,7 +19,9 @@ def build():
     futures=rows(out/"fo_futures_scan.csv",10000)
     options=rows(out/"fo_option_chain_eod.csv",TERMINAL_OPTIONS_LIMIT)
     oi=rows(out/"fo_option_oi_by_strike.csv",TERMINAL_OI_LIMIT)
-    status=rows(out/"fo_data_status.csv",5)\n    parity=rows(out/"fo_put_call_parity.csv",25000)\n    parity_status=json.loads((out/"fo_put_call_parity_status.json").read_text(encoding="utf-8")) if (out/"fo_put_call_parity_status.json").exists() else {"status":"not_built","contracts_scanned":0}
+    status=rows(out/"fo_data_status.csv",5)
+    parity=rows(out/"fo_put_call_parity.csv",25000)
+    parity_status=json.loads((out/"fo_put_call_parity_status.json").read_text(encoding="utf-8")) if (out/"fo_put_call_parity_status.json").exists() else {"status":"not_built","contracts_scanned":0}
     global_companies=rows(out/"global_companies.csv",100000)
     global_status=json.loads((out/"global_directory_status.json").read_text(encoding="utf-8")) if (out/"global_directory_status.json").exists() else {}
     financials_path=out/"global_financials.json"
