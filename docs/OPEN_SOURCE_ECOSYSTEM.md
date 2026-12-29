@@ -25,6 +25,14 @@ Use compatible open-source projects as independently labelled providers and rese
 - These are descriptive chart-pattern calculations. They do not identify actual institutional orders, establish "smart money" intent or produce trade instructions.
 - Market Lab's live broker adapters and minute-by-minute replay are not imported: the current public product is a static EOD research terminal and must not publish user broker credentials.
 
+## Adaptive regime intelligence added in this branch
+
+- `src/build_market_regime.py` derives daily BULL, BEAR, SIDEWAYS, HIGH_VOLATILITY and TRANSITION states from the NSE EQ equal-weight return proxy, advancing-stock breadth, realised volatility and 20/60-session trend.
+- The current regime selects an explicit, normalised factor-weight policy for momentum, trend, risk, liquidity and stability. Those weights feed the existing quant score and are published with the score payload.
+- The market command centre displays the derived state, its inputs and the active factor weights. Regime history is retained for later walk-forward validation.
+- Thresholds and weights are initial research hypotheses. They must be evaluated out-of-sample with corporate-action handling, realistic delivery costs, turnover, drawdown and survivorship controls before any claim of predictive value.
+- [VectorBT](https://github.com/polakowo/vectorbt) is retained as an optional isolated backtesting benchmark, not a runtime dependency or source of market facts. Integrate it only behind a reproducible adapter after compatibility, licensing and transaction-cost behaviour are checked.
+
 ## Canonical source hierarchy
 
 1. Original issuer annual reports, quarterly results and official company disclosures, with document URL, page, publication date, basis, currency, units and checksum.
