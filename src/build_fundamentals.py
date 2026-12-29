@@ -147,6 +147,8 @@ def calculate_company(facts):
             metric: {
                 "source": fact.get("source", ""),
                 "source_url": fact.get("filing_url") or fact.get("source_api_url") or "",
+                "filing_url": fact.get("filing_url") or "",
+                "filing_title": fact.get("filing_title") or "",
                 "unit": fact.get("unit", ""),
                 "reporting_basis": fact.get("reporting_basis", ""),
                 "filed_date": fact.get("filed_date", ""),
