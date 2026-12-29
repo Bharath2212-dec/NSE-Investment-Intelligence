@@ -26,7 +26,7 @@ def market_is_open(now: datetime | None = None) -> bool:
 
 
 def symbols_from_env() -> list[str]:
-    raw = os.getenv("NSE_LIVE_SYMBOLS", ",".join(DEFAULT_SYMBOLS))
+    raw = os.getenv("NSE_LIVE_SYMBOLS") or ",".join(DEFAULT_SYMBOLS)
     result = []
     for value in raw.split(","):
         symbol = value.strip().upper()
