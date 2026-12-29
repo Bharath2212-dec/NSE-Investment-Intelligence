@@ -15,6 +15,9 @@ on:
       - "src/build_nse_company_classification.py"
       - "src/build_peer_valuation.py"
       - "src/provider_connectors.py"
+      - "src/live_market_data.py"
+      - "tests/test_live_market_data.py"
+      - ".github/workflows/live_market_data.yml"
       - "tests/test_provider_connectors.py"
       - "tests/test_peer_valuation.py"
       - "tests/test_nse_company_classification.py"
@@ -72,6 +75,7 @@ jobs:
               Path(".github/workflows/data_engine.yml"),
               Path(".github/workflows/analysis_engine.yml"),
               Path(".github/workflows/dashboard_deploy.yml"),
+              Path(".github/workflows/live_market_data.yml"),
           ]
           for path in files:
               yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -110,6 +114,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_peer_valuation.py'
       - name: Test optional market-data provider connectors
         run: python -m unittest discover -s tests -p 'test_provider_connectors.py'
+      - name: Test live NSE quote snapshot pipeline
+        run: python -m unittest discover -s tests -p 'test_live_market_data.py'
       - name: Test populated-feature release gate
         run: python -m unittest discover -s tests -p 'test_feature_coverage_gate.py'
       - name: Test split-payload rewrite against generated terminal HTML
