@@ -30,7 +30,7 @@ def main():
             "futures": data.get("futures", []),
             "options": data.get("options", []),
             "oi": data.get("oi", []),
-            "fo_status": data.get("fo_status", [])
+            "fo_status": data.get("fo_status", []),\n            "fo_parity": data.get("fo_parity", []),\n            "fo_parity_status": data.get("fo_parity_status", {"status": "not_built"})
         },
         "terminal_research.json": {
             "fundamentals": data.get("fundamentals", {"status": "not_built", "companies": {}}),
