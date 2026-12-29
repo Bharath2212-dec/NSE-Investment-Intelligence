@@ -64,9 +64,12 @@ class FeatureCoverageGateTests(unittest.TestCase):
             self.write_json(root,"fundamentals_data.json",{"companies":companies})
             self.write_csv(root,"company_classification.csv",[
                 {"symbol":s,"sector":"Industrials","industry":"Engineering","source_url":"https://issuer.example/classification"} for s in symbols])
-            self.write_json(root,"peer_valuation_data.json",{"peer_groups":[
-                {"members":symbols,"industry":"Engineering","fiscal_year":"FY2024-2025",
-                 "median_metrics":{"ROE":12.5}}]})
+            self.write_json(root,"peer_valuation_data.json",{
+                "company_valuations":{s:{"financial_source_url":"https://data.example/"+s,
+                                         "classification_source_url":"https://nse.example/"+s} for s in symbols},
+                "peer_groups":[{"members":symbols,"sector":"Industrials","industry":"Engineering",
+                                "fiscal_year":"FY2024-2025","reporting_basis":"consolidated",
+                                "metric_counts":{"P/E":3},"median_metrics":{"P/E":12.5}}]})
             relation={"company_symbol":"AAA","counterparty":"Example Components Ltd",
                       "source_url":"https://issuer.example/report.pdf","source_page":42,
                       "evidence_excerpt":"The company disclosed Example Components Ltd as a key supplier."}
