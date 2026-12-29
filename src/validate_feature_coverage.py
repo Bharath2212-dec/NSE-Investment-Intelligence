@@ -70,7 +70,7 @@ def main(output_dir: str) -> int:
     for group in groups:
         members=group.get("members",[])
         median=group.get("median_metrics") or {}
-        if len(members)>=3 and any(v is not None for v in median.values()):
+        if len(members)>=3 and nonempty(group.get("industry")) and nonempty(group.get("fiscal_year")) and any(v is not None for v in median.values()):
             valid_groups.append(group)
     checks.append(("Comparable-company peer medians", len(valid_groups)>0,
                    f"{len(valid_groups)} peer groups with >=3 actual members and calculated medians"))
@@ -94,9 +94,10 @@ def main(output_dir: str) -> int:
 
     discovery=read_json(out/"supply_chain_discovery_summary.json") or {}
     cached=int(discovery.get("discovery_cache_symbols",0) or 0)
+    scanned=int(discovery.get("companies_scanned",0) or 0)
     refreshed=int(discovery.get("companies_refreshed",0) or 0)
-    checks.append(("A-Z discovery queue coverage", bool(symbols) and cached>=len(symbols),
-                   f"{cached} cached/checked symbols against {len(symbols)} eligible NSE equities; {refreshed} refreshed this run"))
+    checks.append(("A-Z discovery queue coverage", bool(symbols) and scanned==len(symbols) and cached>=len(symbols),
+                   f"{scanned}/{len(symbols)} eligible NSE equities traversed; {cached} cached; {refreshed} refreshed this run"))
 
     for name, ok, detail in checks:
         print(f"{'PASS' if ok else 'BLOCK'} | {name} | {detail}")
@@ -104,7 +105,7 @@ def main(output_dir: str) -> int:
             "checks":[{"name":n,"passed":ok,"detail":d} for n,ok,d in checks],
             "eligible_nse_equities":len(symbols),"fundamental_companies":len(populated),
             "classified_companies":len(mapped & symbols),"verified_relationships":len(verified),
-            "sourced_candidates":len(candidate_evidence),"discovery_cache_symbols":cached,
+            "sourced_candidates":len(candidate_evidence),"discovery_cache_symbols":cached,"companies_scanned":scanned,
             "companies_refreshed_this_run":refreshed,
             "policy":"Missing, empty, stale, unavailable or unproven data never counts as a passed feature."}
     (out/"feature_coverage_status.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
