@@ -19,7 +19,7 @@ PROBE_SYMBOL = os.getenv("NSE_PROVIDER_PROBE_SYMBOL", "RELIANCE")
 OUT = Path("output")
 
 
-def _request(url: str, params: dict) -> tuple[bool, str]:
+def _request(url: str, params: dict, required: str) -> tuple[bool, str]:
     try:
         response = requests.get(url, params=params, timeout=TIMEOUT, headers={"User-Agent": "NSE-Investment-Intelligence/1.0"})
         response.raise_for_status()
@@ -27,7 +27,13 @@ def _request(url: str, params: dict) -> tuple[bool, str]:
         if isinstance(payload, dict) and (payload.get("status") == "error" or payload.get("Error Message") or payload.get("Note")):
             message = payload.get("message") or payload.get("Error Message") or payload.get("Note") or "Provider returned an error"
             return False, str(message)[:220]
-        return True, "Authenticated endpoint returned JSON"
+        if required == "twelve_data" and not (payload.get("values") and payload.get("meta")):
+            return False, "No NSE time-series values returned for probe symbol"
+        if required == "finnhub" and not (isinstance(payload.get("c"), (int, float)) and payload.get("c", 0) > 0):
+            return False, "No valid quote returned for NSE probe symbol"
+        if required == "alpha_vantage" and not payload.get("Global Quote", {}).get("05. price"):
+            return False, "No Indian-market Global Quote returned (or free quota exhausted)"
+        return True, "NSE probe returned usable market data"
     except requests.RequestException as exc:
         return False, f"Request failed: {type(exc).__name__}"
     except (ValueError, TypeError):
@@ -41,14 +47,14 @@ def provider_checks() -> list[dict]:
         ok, note = _request("https://api.twelvedata.com/time_series", {
             "symbol": PROBE_SYMBOL, "exchange": "NSE", "interval": "1day",
             "outputsize": 1, "apikey": key,
-        })
+        }, "twelve_data")
         checks.append({"provider": "Twelve Data", "configured": True, "probe": "XNSE daily history", "probe_ok": ok, "status": "connected" if ok else "check_required", "note": note, "public_display_allowed": False})
     else:
         checks.append({"provider": "Twelve Data", "configured": False, "probe": "XNSE daily history", "probe_ok": False, "status": "not_configured", "note": "Add TWELVE_DATA_API_KEY to GitHub Actions secrets.", "public_display_allowed": False})
 
     key = os.getenv("FINNHUB_API_KEY", "").strip()
     if key:
-        ok, note = _request("https://finnhub.io/api/v1/quote", {"symbol": f"{PROBE_SYMBOL}.NS", "token": key})
+        ok, note = _request("https://finnhub.io/api/v1/quote", {"symbol": f"{PROBE_SYMBOL}.NS", "token": key}, "finnhub")
         checks.append({"provider": "Finnhub", "configured": True, "probe": "NSE symbol quote coverage", "probe_ok": ok, "status": "connected" if ok else "coverage_or_key_check", "note": note, "public_display_allowed": False})
     else:
         checks.append({"provider": "Finnhub", "configured": False, "probe": "NSE symbol quote coverage", "probe_ok": False, "status": "not_configured", "note": "Add FINNHUB_API_KEY to GitHub Actions secrets; NSE coverage is not assumed.", "public_display_allowed": False})
@@ -57,7 +63,7 @@ def provider_checks() -> list[dict]:
     if key:
         ok, note = _request("https://www.alphavantage.co/query", {
             "function": "GLOBAL_QUOTE", "symbol": f"{PROBE_SYMBOL}.BSE", "apikey": key,
-        })
+        }, "alpha_vantage")
         checks.append({"provider": "Alpha Vantage", "configured": True, "probe": "Indian-market symbol coverage", "probe_ok": ok, "status": "connected" if ok else "coverage_or_quota_check", "note": note, "public_display_allowed": False})
     else:
         checks.append({"provider": "Alpha Vantage", "configured": False, "probe": "Indian-market symbol coverage", "probe_ok": False, "status": "not_configured", "note": "Add ALPHAVANTAGE_API_KEY to GitHub Actions secrets; free-tier quota is restrictive.", "public_display_allowed": False})
