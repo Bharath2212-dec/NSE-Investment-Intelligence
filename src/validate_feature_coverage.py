@@ -66,11 +66,23 @@ def main(output_dir: str) -> int:
 
     peers=read_json(out/"peer_valuation_data.json") or {}
     groups=peers.get("peer_groups",[]) if isinstance(peers,dict) else []
+    company_valuations=peers.get("company_valuations",{}) if isinstance(peers,dict) else {}
     valid_groups=[]
     for group in groups:
         members=group.get("members",[])
         median=group.get("median_metrics") or {}
-        if len(members)>=3 and nonempty(group.get("industry")) and nonempty(group.get("fiscal_year")) and any(v is not None for v in median.values()):
+        counts=group.get("metric_counts") or {}
+        member_sources=all(
+            symbol in company_valuations
+            and nonempty(company_valuations[symbol].get("financial_source_url"))
+            and nonempty(company_valuations[symbol].get("classification_source_url"))
+            for symbol in members
+        )
+        comparable=(len(members)>=3 and nonempty(group.get("sector")) and nonempty(group.get("industry"))
+                    and nonempty(group.get("fiscal_year")) and nonempty(group.get("reporting_basis"))
+                    and any(v is not None for v in median.values())
+                    and any(int(v or 0)>=3 for v in counts.values()))
+        if comparable and member_sources:
             valid_groups.append(group)
     checks.append(("Comparable-company peer medians", len(valid_groups)>0,
                    f"{len(valid_groups)} peer groups with >=3 actual members and calculated medians"))
