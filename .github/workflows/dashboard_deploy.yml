@@ -64,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p public-site
-          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json terminal_global.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json feature_coverage_status.json; do
+          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json terminal_global.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json feature_coverage_status.json company_classification_status.json peer_valuation_data.json peer_valuation_status.json; do
             test -s "output/$file"
             cp "output/$file" public-site/
           done
