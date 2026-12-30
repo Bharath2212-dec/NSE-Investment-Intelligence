@@ -124,28 +124,46 @@ def run(input_csv="output/equities.csv", output_dir="output", mc_paths=2000):
         sim=_simulate(panel,kind,fast,slow,20)
         r=_aggregate(sim)
         train=r[r.index<cutoff]; test=r[r.index>=cutoff]
-        # Walk-forward: five sequential test blocks, each preceded by at least 80 sessions.
+        # Sequential forward validation: each evaluation block follows >=80 prior sessions.
+        # Parameters are fixed; this is not an expanding re-optimisation procedure.
         wf=[]
         all_dates=r.index
         for fold in range(5):
             start=int(len(all_dates)*(.50+fold*.10))
             end=int(len(all_dates)*(.60+fold*.10)) if fold<4 else len(all_dates)
             if end<=start or start<80: continue
-            wf.append(_stats(r.iloc[start:end]))
-        # Higher transaction cost stress on the same causal signals.
+            wf.append({"history_sessions":int(start),"validation_start":str(all_dates[start].date()),
+                       "validation_end":str(all_dates[end-1].date()),"metrics":_stats(r.iloc[start:end])})
+        # Transaction-cost stress is measured on untouched OOS dates only.
+        test_sim=sim[sim.date>=cutoff]
         coststress={}
         for bps in COSTS_BPS:
-            stressed=sim.assign(ret=sim.gross-sim.turnover*(bps/10000.0))
+            stressed=test_sim.assign(ret=test_sim.gross-test_sim.turnover*(bps/10000.0))
             coststress[str(bps)]=_stats(_aggregate(stressed))
         base_stats=_stats(r)
         test_stats=_stats(test)
         mc=_mc(test,mc_paths)
         row={"strategy":kind,"fast":fast,"slow":slow,"variant":variant,
              "train":_stats(train),"out_of_sample":test_stats,"full_sample_diagnostic":base_stats,
-             "walk_forward_folds":wf,"cost_stress_round_trip_bps":coststress,
-             "monte_carlo_oos":mc,"oos_pass":bool(test_stats.get("sessions",0)>=40 and (test_stats.get("sharpe") or -99)>0 and (test_stats.get("max_drawdown_pct") or -999)>-35 and test_stats.get("trades",0)>=MIN_TRADES)}
+             "walk_forward_folds":wf,"cost_stress_oos_round_trip_bps":coststress,
+             "monte_carlo_oos":mc,"oos_pass":False}
         results.append(row)
         if variant=="base": daily_returns[kind]=r
+    # Candidate gate includes OOS costs and neighbouring-parameter stability.
+    for row in results:
+        if row["variant"] != "base":
+            continue
+        neighbors=[x for x in results if x["strategy"]==row["strategy"] and x["variant"]=="neighbor"]
+        neighbor_ok=bool(neighbors) and all((x["out_of_sample"].get("sharpe") or -99)>0 for x in neighbors)
+        cost40=row["cost_stress_oos_round_trip_bps"]["40"]
+        cost60=row["cost_stress_oos_round_trip_bps"]["60"]
+        row["neighbor_robustness_pass"]=neighbor_ok
+        row["cost_stress_pass"]=bool((cost40.get("sharpe") or -99)>0 and (cost60.get("sharpe") or -99)>0)
+        row["oos_pass"]=bool(row["out_of_sample"].get("sessions",0)>=40
+            and (row["out_of_sample"].get("sharpe") or -99)>0
+            and (row["out_of_sample"].get("max_drawdown_pct") or -999)>-35
+            and row["out_of_sample"].get("trades",0)>=MIN_TRADES
+            and row["neighbor_robustness_pass"] and row["cost_stress_pass"])
     # Pairwise correlation of strategy return streams, aligned on common dates.
     corr=pd.DataFrame(daily_returns).corr().round(4).replace({np.nan:None}).to_dict()
     # Portfolio check: equal-weight only OOS-passing distinct strategies, then compare to each strategy.
@@ -163,8 +181,9 @@ def run(input_csv="output/equities.csv", output_dir="output", mc_paths=2000):
       "chronological_split":{"train_end_exclusive":str(cutoff.date()),"train_fraction":0.70,"oos_fraction":0.30},
       "methodology":{"signals":"lagged one session; long/flat; equal-weight symbols; no leverage",
         "costs":"round-trip scenario costs 10/20/40/60 bps per unit turnover; assumptions, not broker fee quotes",
-        "walk_forward":"five sequential expanding-history evaluation blocks; all reported as descriptive OOS folds",
-        "monte_carlo":"shuffle OOS daily returns with replacement; reports drawdown distribution, not path forecast",
+        "walk_forward":"five sequential forward validation blocks, each preceded by historical data; parameters remain fixed and are not re-optimised",
+        "monte_carlo":"bootstrap OOS daily session returns with replacement; this is not a trade-level shuffle or path forecast",
+        "robustness":"base strategy must retain positive OOS Sharpe in both neighbouring parameter variants and at 40/60 bps OOS cost stress",
         "corporate_actions":"input adjustment status not verified by this script",
         "survivorship_bias":"current EQ universe may contain survivorship bias; point-in-time constituents not yet wired",
         "market_impact":"not modelled; turnover costs are simple bps scenarios"},
@@ -176,7 +195,8 @@ def run(input_csv="output/equities.csv", output_dir="output", mc_paths=2000):
     pd.DataFrame([{"strategy":x["strategy"],"fast":x["fast"],"slow":x["slow"],"variant":x["variant"],
       "oos_sharpe":x["out_of_sample"].get("sharpe"),"oos_cagr_pct":x["out_of_sample"].get("cagr_pct"),
       "oos_max_drawdown_pct":x["out_of_sample"].get("max_drawdown_pct"),"oos_trades":x["out_of_sample"].get("trades"),
-      "oos_pass":x["oos_pass"]} for x in results]).to_csv(out/"strategy_survival_candidates.csv",index=False)
+      "neighbor_robustness_pass":x.get("neighbor_robustness_pass"),
+      "cost_stress_pass":x.get("cost_stress_pass"),"oos_pass":x["oos_pass"]} for x in results]).to_csv(out/"strategy_survival_candidates.csv",index=False)
     print("STRATEGY SURVIVAL LAB:",len(results),"candidate configurations;",panel.symbol.nunique(),"symbols;",len(dates),"sessions; OOS cutoff",cutoff.date())
     print("OOS-passing base strategies:",passing or "none")
     print("MT5:",payload["mt5_handoff"]["status"])
