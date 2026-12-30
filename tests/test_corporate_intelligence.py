@@ -1,5 +1,7 @@
+import os
 import unittest
-from src.build_corporate_intelligence import classify, normalize, prioritize
+from unittest.mock import patch
+from src.build_corporate_intelligence import classify, normalize, prioritize, fetch
 
 class CorporateIntelligenceTests(unittest.TestCase):
     def test_acquisition(self):
@@ -13,6 +15,15 @@ class CorporateIntelligenceTests(unittest.TestCase):
         event=normalize(row,"2026-12-29T00:00:00+00:00")
         self.assertEqual(event["stake_percent_mentioned"],26.0)
         self.assertTrue(event["source_url"].startswith("https://"))
+
+    def test_nse_fetch_is_disabled_without_written_permission(self):
+        with patch.dict(os.environ, {"NSE_DATA_PERMISSION": ""}, clear=False), \
+             patch("src.build_corporate_intelligence.requests.Session") as session:
+            rows, status = fetch(days=30)
+        self.assertEqual(rows, [])
+        self.assertEqual(status["status"], "permission_required")
+        session.assert_not_called()
+
     def test_priority_reasons(self):
         event=prioritize({"base_relevance":5,"amount_text":"INR 250 crore","stake_percent_mentioned":26,"source_url":"https://example.com"})
         self.assertEqual(event["research_priority_score"],8)
