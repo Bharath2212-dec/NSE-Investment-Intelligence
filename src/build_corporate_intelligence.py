@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Source-backed NSE corporate transaction intelligence for the investment agent."""
 from __future__ import annotations
-import argparse, json, re
+import argparse, json, os, re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import pandas as pd
@@ -52,6 +52,13 @@ def normalize(row,fetched):
 def fetch(days=180):
     now=date.today(); start=now-timedelta(days=max(1,min(days,365)))
     status={"source":API,"status":"unavailable","http_status":None,"from":start.isoformat(),"to":now.isoformat(),"records_received":0}
+    # NSE website terms restrict automated collection. Do not make even a
+    # session-bootstrap request unless written permission covers this use.
+    if os.environ.get("NSE_DATA_PERMISSION", "").strip().lower() != "approved":
+        status.update(status="permission_required", permission_required=True,
+                      note="Automated NSE corporate-announcement retrieval is disabled until written NSE permission covers collection, storage and intended publication. No NSE request was made.")
+        return [], status
+    status["permission_required"] = False
     session=requests.Session()
     try:
         home=session.get(HOME,headers=HEADERS,timeout=20); home.raise_for_status()
