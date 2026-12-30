@@ -85,6 +85,9 @@ jobs:
       - name: Build source-aware AI investment intelligence
         run: python src/build_ai_research.py
 
+      - name: Build agentic trade decision and risk lab
+        run: python src/trade_decision_lab.py --output-dir output
+
       - name: Build corporate transaction and capital-flow intelligence
         run: python src/build_corporate_intelligence.py --output-dir output --days 180
 
