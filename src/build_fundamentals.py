@@ -217,15 +217,46 @@ def build(output_dir="output"):
             converted["market_price"] = market["close"] if market else None
             companies[symbol] = converted
             annual_imported += 1
+    # Report only ratios actually emitted by this builder. Keep a per-metric
+    # count so the dashboard cannot imply that an unimplemented ratio exists.
+    emitted_ratio_names = sorted({
+        item.get("name")
+        for company in companies.values()
+        for item in company.get("key_ratios", {}).get("data", [])
+        if item.get("name")
+    })
+    ratio_coverage = {}
+    for name in emitted_ratio_names:
+        values = [
+            item.get("company_value")
+            for company in companies.values()
+            for item in company.get("key_ratios", {}).get("data", [])
+            if item.get("name") == name
+        ]
+        ratio_coverage[name] = {
+            "companies_with_value": sum(value is not None for value in values),
+            "companies_expected": len(companies),
+            "unit": next((item.get("unit") for company in companies.values()
+                          for item in company.get("key_ratios", {}).get("data", [])
+                          if item.get("name") == name), None),
+        }
     status = {
         "status": "available" if companies else "unavailable",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "companies": len(companies),
         "annual_report_dataset_companies": annual_imported,
         "annual_report_dataset_commit": annual_payload.get("source_commit") if isinstance(annual_payload, dict) else None,
-        "ratios_calculated": ["GROSS MARGIN", "OPERATING MARGIN", "NET MARGIN", "ROA", "ROE", "ROCE",
-                              "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT",
-                              "INTEREST COVERAGE", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN"],
+        "ratios_calculated": emitted_ratio_names,
+        "ratio_coverage": ratio_coverage,
+        "implemented_annual_statement_ratios": [
+            "NET MARGIN", "ROA", "ROE", "EQUITY / ASSETS", "REVENUE GROWTH", "P/E"
+        ],
+        "not_implemented_or_waiting_for_inputs": [
+            "GROSS MARGIN", "OPERATING MARGIN", "ROCE", "CURRENT RATIO",
+            "QUICK RATIO", "DEBT / EQUITY", "NET DEBT", "INTEREST COVERAGE",
+            "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN",
+            "EV/EBITDA", "P/B", "P/S"
+        ],
         "valuation_ratios_waiting_for_market_inputs": ["EV/EBITDA", "P/B", "P/S"],
         "annual_eps_pe_companies_calculated": pe_calculated,
         "official_nse_xbrl": {
@@ -237,7 +268,7 @@ def build(output_dir="output"):
         },
         "source_reconciliation_policy": "Public CC BY 4.0 annual-report extractions and official NSE XBRL are retained as separate evidence layers. No silent overwrite or unit/basis/period coercion is performed.",
         "pe_methodology": "P/E is calculated only where positive, unflagged annual EPS and a dated NSE EOD close both exist. It is annual-EPS P/E, not TTM P/E. P/B, P/S and EV/EBITDA remain null until shares and required balance-sheet / TTM inputs are sourced and date-aligned.",
-        "coverage_note": "NSE issuers use the attributed CC BY 4.0 annual-report extraction dataset where matched. Imported values do not include original PDF page citations in this pipeline and should be checked against issuer reports. Flagged years are excluded from ratios; valuation multiples remain null until aligned NSE market inputs exist.",
+        "coverage_note": "Only ratios listed in ratios_calculated are emitted. Per-ratio populated-company counts are in ratio_coverage. The annual-report extraction dataset is not independently verified against original issuer PDFs in this pipeline; flagged years are excluded. Unimplemented ratios are explicitly listed and are not presented as calculated.",
     }
     payload = {"status": status["status"], "generated_at_utc": status["generated_at_utc"],
                "coverage": status, "companies": companies}
