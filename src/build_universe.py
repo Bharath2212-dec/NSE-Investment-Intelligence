@@ -72,7 +72,7 @@ def build(output_dir):
     cash["open_interest"] = None
     cash["contract_name"] = None
     cash_rows = cash[[
-        "symbol", "security_name", "isin", "asset_class", "category", "series",
+        "symbol", "security_name", "isin", "face_value", "asset_class", "category", "series",
         "instrument_type", "expiry", "open", "high", "low", "close", "volume",
         "turnover", "open_interest", "contract_name", "trading_date"
     ]].copy()
