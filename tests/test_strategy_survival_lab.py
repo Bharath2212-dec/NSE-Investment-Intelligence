@@ -8,7 +8,7 @@ class StrategySurvivalTests(unittest.TestCase):
         c=pd.Series(np.arange(1,101,dtype=float))
         h=c+0.5; l=c-0.5
         s=_signal(c,h,l,"momentum",20,60)
-        self.assertTrue(pd.isna(s.iloc[59]))
+        self.assertEqual(float(s.iloc[59]),0.0)  # unavailable lookback is safely flat, not NaN
         self.assertEqual(float(s.iloc[60]),1.0)
 
     def test_metrics_are_finite_and_drawdown_nonpositive(self):
