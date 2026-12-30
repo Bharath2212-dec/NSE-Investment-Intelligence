@@ -77,6 +77,9 @@ jobs:
           print("Discovery summary:", json.dumps(json.loads(Path("output/supply_chain_discovery_summary.json").read_text()), indent=2))
           PY
 
+      - name: Audit supply-chain dataset and provenance contract
+        run: python src/dataset_pipeline.py --stage supply-chain --output-dir output
+
       - name: Publish supply-chain-engine artifact
         uses: actions/upload-artifact@v4
         with:
@@ -87,5 +90,6 @@ jobs:
             output/business_dna_graph.json
             output/annual_report_documents.json
             output/supply_chain_discovery_summary.json
+            output/dataset_quality_report.json
           if-no-files-found: error
           retention-days: 2
