@@ -225,7 +225,7 @@ def annual_dataset_company(company):
         "selected_statement_basis": preferred,
         "latest_unflagged_fiscal_year": latest.get("fiscal_year"),
         "latest_source_record_quality": latest.get("quality"),
-        "methodology": "Annual-report values are INR crore except EPS as printed. Flagged scale-outlier years are excluded from ratios. ROA/ROE use year-end balances. Market multiples remain null without aligned market inputs.",
+        "methodology": "Annual-report values are INR crore except EPS as printed. Flagged scale-outlier years are excluded from ratios. ROA/ROE use year-end balances. Market multiples are calculated later only when official NSE face value and dated EOD price are available.",
     }
 
 
@@ -398,7 +398,7 @@ def build(output_dir="output"):
         "ratios_calculated": emitted_ratio_names,
         "ratio_coverage": ratio_coverage,
         "implemented_annual_statement_ratios": [
-            "NET MARGIN", "ROA", "ROE", "EQUITY / ASSETS", "REVENUE GROWTH", "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT", "INTEREST COVERAGE (PBT PROXY)", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN", "EBITDA MARGIN (PROXY)", "P/E"
+            "NET MARGIN", "ROA", "ROE", "EQUITY / ASSETS", "REVENUE GROWTH", "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT", "INTEREST COVERAGE (PBT PROXY)", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN", "EBITDA MARGIN (PROXY)", "P/E", "P/B", "P/S", "EV/EBITDA (PBT PROXY)"
         ],
         "not_implemented_or_waiting_for_inputs": [
             "GROSS MARGIN", "OPERATING MARGIN", "ROCE", "INTEREST COVERAGE (REPORTED EBIT)",
