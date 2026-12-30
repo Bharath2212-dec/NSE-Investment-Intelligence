@@ -53,6 +53,9 @@ jobs:
       - name: Split terminal data into on-demand payloads
         run: python src/split_terminal_payload.py
 
+      - name: Audit complete public release dataset
+        run: python src/dataset_pipeline.py --stage release --output-dir output
+
       - name: Validate investment app interface
         run: |
           node --check app/app.js

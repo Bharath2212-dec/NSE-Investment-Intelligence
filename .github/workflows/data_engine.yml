@@ -134,6 +134,9 @@ jobs:
           fi
           python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 1250
 
+      - name: Audit five-year NSE dataset contract
+        run: python src/dataset_pipeline.py --stage data --output-dir output
+
       - name: Download official NSE listed-security master
         continue-on-error: true
         run: python src/download_nse_security_master.py --output-dir output --lookback-days 12
@@ -172,7 +175,7 @@ jobs:
           set -euo pipefail
           test -s output/equities.csv
           mkdir -p data-engine-output
-          cp output/equities.csv output/all_securities.csv output/other_securities.csv output/data_summary.csv data-engine-output/
+          cp output/equities.csv output/all_securities.csv output/other_securities.csv output/data_summary.csv output/dataset_quality_report.json output/dataset_quality_report_data.json data-engine-output/
           for file in output/nse_security_master.csv output/fo_*.csv output/tej_validation.json; do
             if [ -s "$file" ]; then cp "$file" data-engine-output/; fi
           done
