@@ -25,6 +25,15 @@ def number(value):
         return None
 
 
+def first_number(mapping, *keys):
+    """Return the first finite reported value; never replace missing facts with zero."""
+    for key in keys:
+        value = number(mapping.get(key)) if isinstance(mapping, dict) else None
+        if value is not None:
+            return value
+    return None
+
+
 def safe_div(numerator, denominator):
     n, d = number(numerator), number(denominator)
     if n is None or d is None or d == 0:
@@ -66,6 +75,24 @@ def annual_dataset_company(company):
                 value = safe_div(n, d)
                 return value * 100 if value is not None else None
             consecutive = previous_year is not None and year == previous_year + 1
+            current_assets = first_number(reported, "total_current_assets", "current_assets")
+            current_liabilities = first_number(reported, "total_current_liabilities", "current_liabilities")
+            inventory = first_number(reported, "inventories", "inventory")
+            current_debt = first_number(reported, "current_borrowings", "short_term_debt")
+            noncurrent_debt = first_number(reported, "non_current_borrowings", "long_term_debt")
+            cash = first_number(reported, "cash_and_equivalents", "cash")
+            finance_costs = first_number(reported, "finance_costs", "interest_expense")
+            depreciation = first_number(reported, "depreciation_amortisation", "depreciation")
+            capex = first_number(reported, "capex", "capital_expenditure")
+            total_debt = (current_debt + noncurrent_debt
+                          if current_debt is not None and noncurrent_debt is not None
+                          else current_debt if noncurrent_debt is None
+                          else noncurrent_debt if current_debt is None else None)
+            fcf = (number(reported.get("cfo")) - abs(capex)
+                   if number(reported.get("cfo")) is not None and capex is not None else None)
+            ebitda_proxy = (number(reported.get("pbt")) + finance_costs + depreciation
+                            if number(reported.get("pbt")) is not None
+                            and finance_costs is not None and depreciation is not None else None)
             ratios = [
                 ratio("NET MARGIN", pct(profit, revenue),
                       formula="Net profit / revenue × 100", inputs=["profit", "revenue"]),
@@ -83,6 +110,37 @@ def annual_dataset_company(company):
                       and number(previous.get("revenue")) not in (None, 0) else None,
                       formula="Revenue change / immediately prior-year revenue × 100",
                       inputs=["revenue (current and immediately prior year)"]),
+                ratio("CURRENT RATIO", safe_div(current_assets, current_liabilities), unit="x",
+                      formula="Reported total current assets / reported total current liabilities",
+                      inputs=["total_current_assets", "total_current_liabilities"]),
+                ratio("QUICK RATIO",
+                      safe_div(current_assets - inventory, current_liabilities)
+                      if current_assets is not None and inventory is not None else None, unit="x",
+                      formula="(Reported current assets - inventory) / current liabilities",
+                      inputs=["total_current_assets", "inventories", "total_current_liabilities"]),
+                ratio("DEBT / EQUITY", safe_div(total_debt, equity), unit="x",
+                      formula="Current and non-current borrowings / shareholders equity",
+                      inputs=["current_borrowings", "non_current_borrowings", "equity"]),
+                ratio("NET DEBT", total_debt - cash if total_debt is not None and cash is not None else None,
+                      unit="INR crore", formula="Current + non-current borrowings - cash and equivalents",
+                      inputs=["current_borrowings", "non_current_borrowings", "cash_and_equivalents"]),
+                ratio("INTEREST COVERAGE (PBT PROXY)",
+                      safe_div(number(reported.get("pbt")) + finance_costs, finance_costs)
+                      if number(reported.get("pbt")) is not None and finance_costs is not None else None,
+                      unit="x", formula="(PBT + finance costs) / finance costs; proxy, not segment EBIT",
+                      inputs=["pbt", "finance_costs"]),
+                ratio("ASSET TURNOVER", safe_div(revenue, assets), unit="x",
+                      formula="Annual revenue / year-end total assets",
+                      inputs=["revenue", "assets"]),
+                ratio("FREE CASH FLOW", fcf, unit="INR crore",
+                      formula="Operating cash flow - absolute reported capital expenditure",
+                      inputs=["cfo", "capex"]),
+                ratio("FCF MARGIN", pct(fcf, revenue),
+                      formula="Free cash flow / revenue × 100",
+                      inputs=["cfo", "capex", "revenue"]),
+                ratio("EBITDA MARGIN (PROXY)", pct(ebitda_proxy, revenue),
+                      formula="(PBT + finance costs + depreciation) / revenue × 100; EBITDA proxy",
+                      inputs=["pbt", "finance_costs", "depreciation_amortisation", "revenue"]),
             ]
             if not safe:
                 ratios = [ratio(x["name"], None, unit=x["unit"], formula=x["formula"], inputs=x["inputs"])
@@ -119,6 +177,15 @@ def annual_dataset_company(company):
             "total_assets": number(reported.get("assets")),
             "shareholders_equity": number(reported.get("equity")),
             "operating_cash_flow": number(reported.get("cfo")),
+            "current_assets": first_number(reported, "total_current_assets", "current_assets"),
+            "current_liabilities": first_number(reported, "total_current_liabilities", "current_liabilities"),
+            "inventory": first_number(reported, "inventories", "inventory"),
+            "current_borrowings": first_number(reported, "current_borrowings", "short_term_debt"),
+            "non_current_borrowings": first_number(reported, "non_current_borrowings", "long_term_debt"),
+            "cash_and_equivalents": first_number(reported, "cash_and_equivalents", "cash"),
+            "capital_expenditure": first_number(reported, "capex", "capital_expenditure"),
+            "finance_costs": first_number(reported, "finance_costs", "interest_expense"),
+            "depreciation_amortisation": first_number(reported, "depreciation_amortisation", "depreciation"),
             "eps": number(reported.get("eps")),
         },
         "source": company.get("source"), "source_url": company.get("source_url"), "filed_date": "",
@@ -249,12 +316,11 @@ def build(output_dir="output"):
         "ratios_calculated": emitted_ratio_names,
         "ratio_coverage": ratio_coverage,
         "implemented_annual_statement_ratios": [
-            "NET MARGIN", "ROA", "ROE", "EQUITY / ASSETS", "REVENUE GROWTH", "P/E"
+            "NET MARGIN", "ROA", "ROE", "EQUITY / ASSETS", "REVENUE GROWTH", "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT", "INTEREST COVERAGE (PBT PROXY)", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN", "EBITDA MARGIN (PROXY)", "P/E"
         ],
         "not_implemented_or_waiting_for_inputs": [
-            "GROSS MARGIN", "OPERATING MARGIN", "ROCE", "CURRENT RATIO",
-            "QUICK RATIO", "DEBT / EQUITY", "NET DEBT", "INTEREST COVERAGE",
-            "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN",
+            "GROSS MARGIN", "OPERATING MARGIN", "ROCE", "INTEREST COVERAGE (REPORTED EBIT)",
+            "EV/EBITDA", "P/B", "P/S",
             "EV/EBITDA", "P/B", "P/S"
         ],
         "valuation_ratios_waiting_for_market_inputs": ["EV/EBITDA", "P/B", "P/S"],
@@ -267,8 +333,8 @@ def build(output_dir="output"):
             "standardised_metric_mapping": "not_yet_implemented; raw facts preserved without guessing taxonomy mappings",
         },
         "source_reconciliation_policy": "Public CC BY 4.0 annual-report extractions and official NSE XBRL are retained as separate evidence layers. No silent overwrite or unit/basis/period coercion is performed.",
-        "pe_methodology": "P/E is calculated only where positive, unflagged annual EPS and a dated NSE EOD close both exist. It is annual-EPS P/E, not TTM P/E. P/B, P/S and EV/EBITDA remain null until shares and required balance-sheet / TTM inputs are sourced and date-aligned.",
-        "coverage_note": "Only ratios listed in ratios_calculated are emitted. Per-ratio populated-company counts are in ratio_coverage. The annual-report extraction dataset is not independently verified against original issuer PDFs in this pipeline; flagged years are excluded. Unimplemented ratios are explicitly listed and are not presented as calculated.",
+        "pe_methodology": "P/E is calculated only where positive, unflagged annual EPS and a dated NSE EOD close both exist. It is annual-EPS P/E, not TTM P/E. Current/quick ratios, borrowings-based debt/equity, net debt, cash-flow FCF and clearly labelled PBT/EBITDA proxies are calculated only from reported fields. P/B, P/S and EV/EBITDA remain null until shares and required balance-sheet / TTM inputs are sourced and date-aligned.",
+        "coverage_note": "Only ratios listed in ratios_calculated are emitted. Per-ratio populated-company counts are in ratio_coverage. Current and quick ratios require reported current assets, liabilities and inventory; debt ratios require reported borrowings; FCF requires reported CFO and capex. EBITDA and interest coverage are explicitly labelled proxies because PBT may include non-operating income. The annual-report extraction dataset is not independently verified against original issuer PDFs in this pipeline; flagged years are excluded. Unimplemented ratios are not presented as calculated.",
     }
     payload = {"status": status["status"], "generated_at_utc": status["generated_at_utc"],
                "coverage": status, "companies": companies}
