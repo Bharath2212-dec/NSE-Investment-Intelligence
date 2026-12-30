@@ -134,9 +134,6 @@ jobs:
           fi
           python src/process_nse_zip.py "${FILES[@]}" --output-dir output --sessions 1250
 
-      - name: Audit five-year NSE dataset contract
-        run: python src/dataset_pipeline.py --stage data --output-dir output
-
       - name: Download official NSE listed-security master
         continue-on-error: true
         run: python src/download_nse_security_master.py --output-dir output --lookback-days 12
@@ -169,6 +166,9 @@ jobs:
       - name: Cross-check NSE prices against TejHQ public archive
         continue-on-error: true
         run: python src/verify_tej.py --input output/equities.csv --output output/tej_validation.json
+
+      - name: Audit five-year NSE dataset contract
+        run: python src/dataset_pipeline.py --stage data --output-dir output
 
       - name: Validate and stage data-engine outputs
         run: |
