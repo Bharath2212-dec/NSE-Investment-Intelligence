@@ -18,6 +18,10 @@ The repository includes `src/build_nse_financials.py`, which can:
 
 The workflow passes `secrets.NSE_DATA_PERMISSION` into the adapter. It remains disabled unless that secret is set to the exact value `approved`, and it should only be set after written NSE permission expressly covers the intended automated retrieval, storage and publication. A permission to view/download for personal use is not necessarily permission to automate or republish.
 
+## NSE corporate-announcement feed
+
+The corporate transaction intelligence adapter uses the NSE corporate-announcements endpoint. It is subject to the same written-permission gate as other automated NSE filing retrieval. Without `NSE_DATA_PERMISSION=approved`, the adapter makes no NSE network request and reports `permission_required`; it does not silently fall back to scraping. The secret must only be set after written permission explicitly covers automated collection, storage and intended publication.
+
 ## BSE connector
 
 BSE financial-results and integrated-filing pages are registered in the Integration Centre. Automated retrieval is not enabled. It requires written permission or a suitable data licence and a verified mapping between the platform's issuer identity/ISIN and BSE scrip code. Never infer a BSE scrip code from an NSE symbol.
