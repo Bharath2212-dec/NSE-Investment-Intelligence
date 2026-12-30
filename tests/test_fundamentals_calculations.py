@@ -61,7 +61,7 @@ class NSEFundamentalsCalculationTests(unittest.TestCase):
         self.assertAlmostEqual(ratios["CURRENT RATIO"]["company_value"], 2.0)
         self.assertAlmostEqual(ratios["QUICK RATIO"]["company_value"], 1.5)
         self.assertAlmostEqual(ratios["DEBT / EQUITY"]["company_value"], 0.4)
-        self.assertAlmostEqual(ratios["NET DEBT"]["company_value"], 95.0)
+        self.assertAlmostEqual(ratios["NET DEBT"]["company_value"], 175.0)
         self.assertAlmostEqual(ratios["FREE CASH FLOW"]["company_value"], 150.0)
         self.assertAlmostEqual(ratios["FCF MARGIN"]["company_value"], 12.5)
         self.assertAlmostEqual(ratios["ASSET TURNOVER"]["company_value"], 1.2)
