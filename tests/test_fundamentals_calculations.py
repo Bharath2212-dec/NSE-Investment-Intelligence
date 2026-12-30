@@ -26,14 +26,24 @@ class NSEFundamentalsCalculationTests(unittest.TestCase):
                             "reported_unit": "INR crore except EPS as printed",
                             "use_for_ratios": True, "quality": "UNFLAGGED",
                             "reported": {"revenue": 1000, "profit": 100, "pbt": 130,
-                                         "assets": 800, "equity": 400, "cfo": 120, "eps": 10},
+                                         "assets": 800, "equity": 400, "cfo": 120, "eps": 10,
+                                         "total_current_assets": 300, "total_current_liabilities": 150,
+                                         "inventories": 60, "current_borrowings": 40,
+                                         "non_current_borrowings": 80, "cash_and_equivalents": 20,
+                                         "capex": -30, "finance_costs": 10,
+                                         "depreciation_amortisation": 20},
                         },
                         {
                             "fiscal_year_end": 2024, "fiscal_year": "FY2023-24",
                             "reported_unit": "INR crore except EPS as printed",
                             "use_for_ratios": True, "quality": "UNFLAGGED",
                             "reported": {"revenue": 1200, "profit": 144, "pbt": 180,
-                                         "assets": 1000, "equity": 500, "cfo": 190, "eps": 14.4},
+                                         "assets": 1000, "equity": 500, "cfo": 190, "eps": 14.4,
+                                         "total_current_assets": 400, "total_current_liabilities": 200,
+                                         "inventories": 100, "current_borrowings": 50,
+                                         "non_current_borrowings": 150, "cash_and_equivalents": 25,
+                                         "capex": -40, "finance_costs": 20,
+                                         "depreciation_amortisation": 30},
                         },
                     ]
                 }
@@ -48,6 +58,14 @@ class NSEFundamentalsCalculationTests(unittest.TestCase):
         self.assertAlmostEqual(ratios["ROA"]["company_value"], 14.4)
         self.assertAlmostEqual(ratios["ROE"]["company_value"], 28.8)
         self.assertAlmostEqual(ratios["REVENUE GROWTH"]["company_value"], 20.0)
+        self.assertAlmostEqual(ratios["CURRENT RATIO"]["company_value"], 2.0)
+        self.assertAlmostEqual(ratios["QUICK RATIO"]["company_value"], 1.5)
+        self.assertAlmostEqual(ratios["DEBT / EQUITY"]["company_value"], 0.4)
+        self.assertAlmostEqual(ratios["NET DEBT"]["company_value"], 95.0)
+        self.assertAlmostEqual(ratios["FREE CASH FLOW"]["company_value"], 150.0)
+        self.assertAlmostEqual(ratios["FCF MARGIN"]["company_value"], 12.5)
+        self.assertAlmostEqual(ratios["ASSET TURNOVER"]["company_value"], 1.2)
+        self.assertAlmostEqual(ratios["EBITDA MARGIN (PROXY)"]["company_value"], 19.1667, places=3)
         self.assertEqual(result["dataset_license"], "CC BY 4.0")
 
     def test_flagged_latest_year_is_not_used_for_ratios(self):
