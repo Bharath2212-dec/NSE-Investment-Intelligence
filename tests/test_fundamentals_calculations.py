@@ -1,6 +1,6 @@
 import unittest
 
-from src.build_fundamentals import annual_dataset_company, safe_div
+from src.build_fundamentals import annual_dataset_company, calculate_market_multiples, safe_div
 
 
 class NSEFundamentalsCalculationTests(unittest.TestCase):
@@ -67,6 +67,33 @@ class NSEFundamentalsCalculationTests(unittest.TestCase):
         self.assertAlmostEqual(ratios["ASSET TURNOVER"]["company_value"], 1.2)
         self.assertAlmostEqual(ratios["EBITDA MARGIN (PROXY)"]["company_value"], 19.1667, places=3)
         self.assertEqual(result["dataset_license"], "CC BY 4.0")
+
+
+    def test_market_multiples_require_real_price_and_capital_inputs(self):
+        result = calculate_market_multiples(
+            price=100, face_value=10, equity_share_capital=50,
+            book_equity=250, revenue=100,
+            current_debt=20, noncurrent_debt=30, cash=10,
+            ebitda_proxy=54,
+        )
+        self.assertAlmostEqual(result["shares_outstanding_crore"], 5.0)
+        self.assertAlmostEqual(result["market_cap_crore"], 500.0)
+        self.assertAlmostEqual(result["pb"], 2.0)
+        self.assertAlmostEqual(result["ps"], 5.0)
+        self.assertAlmostEqual(result["enterprise_value_crore"], 540.0)
+        self.assertAlmostEqual(result["ev_ebitda_pbt_proxy"], 10.0)
+
+    def test_market_multiples_do_not_invent_missing_inputs(self):
+        result = calculate_market_multiples(
+            price=100, face_value=None, equity_share_capital=50,
+            book_equity=250, revenue=100,
+            current_debt=20, noncurrent_debt=30, cash=10,
+            ebitda_proxy=54,
+        )
+        self.assertIsNone(result["market_cap_crore"])
+        self.assertIsNone(result["pb"])
+        self.assertIsNone(result["ps"])
+        self.assertIsNone(result["ev_ebitda_pbt_proxy"])
 
     def test_flagged_latest_year_is_not_used_for_ratios(self):
         company = {
