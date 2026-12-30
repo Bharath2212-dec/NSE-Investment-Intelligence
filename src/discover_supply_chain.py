@@ -27,7 +27,7 @@ MAX_REFRESH_PER_RUN = 8
 MAX_DISCOVERY_SECONDS = max(60, int(os.environ.get("SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS", "360")))
 MAX_PDFS_PER_COMPANY = 2
 MAX_PDF_BYTES = 30 * 1024 * 1024
-EXTRACTOR_VERSION = 5
+EXTRACTOR_VERSION = 6
 NSE_HOME = "https://www.nseindia.com"
 NSE_ANNUAL_REPORT_API = "https://www.nseindia.com/api/annual-reports"
 NSE_BRSR_API = "https://www.nseindia.com/api/corporate-filings-business-sustainability-reports"
@@ -316,13 +316,45 @@ def is_plausible_name(value):
                "amount", "percentage", "share of", "not applicable", "not available",
                "confidential", "name of the", "relationship", "counterparty", "contact us",
                "queries", "feedback", "policy", "principle", "management process")
-    if normalized in generic_labels or any(re.search(r"\b" + re.escape(x) + r"\b", low) for x in blocked):
+    # Reject geography, boilerplate and governance prose that regex extraction
+    # can mistake for a named counterparty (e.g. "located in India only").
+    blocked_prefixes = (
+        "located in ", "are located ", "based in ", "founded on ",
+        "stewardship of ", "operating in ", "present in ", "only in ",
+        "across india", "within india", "in india only",
+    )
+    if (normalized in generic_labels
+            or any(re.search(r"\b" + re.escape(x) + r"\b", low) for x in blocked)
+            or any(normalized.startswith(re.sub(r"[^a-z]+", " ", x).strip()) for x in blocked_prefixes)):
         return False
     if re.fullmatch(r"[\d\s.,%()/\-]+", value):
         return False
     if re.match(r"^(national|international)(?:\s|$)", normalized):
         return False
     return True
+
+def issuer_document_matches(symbol, company_name, doc, opening_text):
+    """Fail closed when a search result points to another issuer's report."""
+    title_url = clean(str(doc.get("title", "")) + " " + str(doc.get("url", ""))).lower()
+    symbol = clean(symbol).lower()
+    if symbol and re.search(r"(?<![a-z0-9])" + re.escape(symbol) + r"(?![a-z0-9])", title_url):
+        return True
+    stop = {"limited", "ltd", "company", "co", "corporation", "corp", "industries",
+            "industry", "holdings", "holding", "services", "service", "india", "the",
+            "and", "of", "private", "public", "inc"}
+    tokens = [t for t in re.findall(r"[a-z0-9]+", clean(company_name).lower())
+              if len(t) > 2 and t not in stop]
+    if not tokens:
+        return False
+    searchable = (title_url + " " + clean(opening_text).lower())
+    matches = {t for t in tokens if re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", searchable)}
+    if len(tokens) >= 2:
+        return len(matches) >= 2
+    token = tokens[0]
+    in_title = bool(re.search(r"(?<![a-z0-9])" + re.escape(token) + r"(?![a-z0-9])", title_url))
+    occurrences = len(re.findall(r"(?<![a-z0-9])" + re.escape(token) + r"(?![a-z0-9])", clean(opening_text).lower()))
+    return in_title or occurrences >= 2
+
 
 def extract_pdf(symbol, company_name, doc, session):
     records = []
@@ -337,6 +369,13 @@ def extract_pdf(symbol, company_name, doc, session):
         if fitz is None:
             return records, evidence, "PyMuPDF unavailable"
         pdf = fitz.open(stream=raw, filetype="pdf")
+        opening_text = " ".join(
+            pdf.load_page(i).get_text("text") or ""
+            for i in range(min(3, len(pdf)))
+        )
+        if not issuer_document_matches(symbol, company_name, doc, opening_text):
+            pdf.close()
+            return records, evidence, "issuer identity mismatch; document excluded"
         for page_index in range(len(pdf)):
             page = pdf.load_page(page_index)
             text = page.get_text("text") or ""
