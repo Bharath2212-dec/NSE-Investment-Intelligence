@@ -250,9 +250,12 @@ def build(output_dir="output"):
             if "series" in universe and universe["series"].astype(str).str.upper().eq("EQ").any():
                 universe = universe[universe["series"].astype(str).str.upper().eq("EQ")]
             universe = universe.dropna(subset=["face_value"]).sort_values("symbol")
-            for row in universe.drop_duplicates("symbol", keep="last").to_dict("records"):
-                if row["face_value"] > 0:
-                    face_values[row["symbol"]] = float(row["face_value"])
+            # If one NSE symbol maps to conflicting active equity face values,
+            # withhold the market-cap calculation rather than choose arbitrarily.
+            for symbol, group in universe.groupby("symbol", sort=False):
+                values = sorted(set(float(x) for x in group["face_value"] if float(x) > 0))
+                if len(values) == 1:
+                    face_values[symbol] = values[0]
     price_path = out / "equities.csv"
     if price_path.is_file():
         prices = pd.read_csv(price_path, usecols=["trading_date", "symbol", "close"], low_memory=False)
