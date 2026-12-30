@@ -63,8 +63,9 @@ def _simulate(panel, kind, fast, slow, cost_bps):
         pos=raw.shift(1).fillna(0.0)
         ret=c.pct_change().fillna(0.0)
         turnover=pos.diff().abs().fillna(pos.abs())
-        net=pos*ret-turnover*(cost_bps/10000.0)
-        by_symbol.append(pd.DataFrame({"date":g.trading_date.to_numpy(),"symbol":symbol,"ret":net.to_numpy(),"position":pos.to_numpy(),"turnover":turnover.to_numpy()}))
+        gross=pos*ret
+        net=gross-turnover*(cost_bps/10000.0)
+        by_symbol.append(pd.DataFrame({"date":g.trading_date.to_numpy(),"symbol":symbol,"ret":net.to_numpy(),"gross":gross.to_numpy(),"position":pos.to_numpy(),"turnover":turnover.to_numpy()}))
     if not by_symbol: return pd.DataFrame(columns=["date","symbol","ret","position","turnover"])
     return pd.concat(by_symbol,ignore_index=True)
 
@@ -134,7 +135,8 @@ def run(input_csv="output/equities.csv", output_dir="output", mc_paths=2000):
         # Higher transaction cost stress on the same causal signals.
         coststress={}
         for bps in COSTS_BPS:
-            coststress[str(bps)]=_stats(_aggregate(_simulate(panel,kind,fast,slow,bps)))
+            stressed=sim.assign(ret=sim.gross-sim.turnover*(bps/10000.0))
+            coststress[str(bps)]=_stats(_aggregate(stressed))
         base_stats=_stats(r)
         test_stats=_stats(test)
         mc=_mc(test,mc_paths)
