@@ -45,6 +45,7 @@ def build(output_dir):
     cash = pd.read_csv(cash_path, low_memory=False)
     if "security_name" not in cash: cash["security_name"] = ""
     if "isin" not in cash: cash["isin"] = ""
+    if "face_value" not in cash: cash["face_value"] = pd.NA
     if cash.empty: raise SystemExit("No cash-market securities found.")
     # Reduce the full five-year archive to the latest session before any
     # per-row classification. The input can contain millions of historical rows.
@@ -71,7 +72,7 @@ def build(output_dir):
     cash["open_interest"] = None
     cash["contract_name"] = None
     cash_rows = cash[[
-        "symbol", "security_name", "isin", "asset_class", "category", "series",
+        "symbol", "security_name", "isin", "face_value", "asset_class", "category", "series",
         "instrument_type", "expiry", "open", "high", "low", "close", "volume",
         "turnover", "open_interest", "contract_name", "trading_date"
     ]].copy()
@@ -96,10 +97,12 @@ def build(output_dir):
                 type_col = find_col(master, ["FinInstrmTp", "instrument_type"])
                 cat_col = find_col(master, ["SctyCtgy", "security_category", "SctySubTyp", "security_sub_type"])
                 status_col = find_col(master, ["SctySts", "security_status", "status"])
+                face_col = find_col(master, ["ParVal", "FaceVal", "face_value", "face value"])
                 m = pd.DataFrame()
                 m["symbol"] = master[sym_col].astype(str).str.strip()
                 m["series"] = master[ser_col].astype(str).str.strip() if ser_col else "EQ"
                 m["isin"] = master[isin_col].astype(str).str.strip() if isin_col else ""
+                m["face_value"] = pd.to_numeric(master[face_col], errors="coerce") if face_col else pd.NA
                 m["security_name"] = master[name_col].astype(str).str.strip() if name_col else ""
                 m["master_type"] = master[type_col].astype(str).str.strip() if type_col else ""
                 m["master_category"] = master[cat_col].astype(str).str.strip() if cat_col else ""
@@ -136,7 +139,7 @@ def build(output_dir):
                 m["expiry"] = None
                 m["open_interest"] = None
                 m["contract_name"] = None
-                cash_rows = m[["symbol", "security_name", "isin", "asset_class", "category", "series",
+                cash_rows = m[["symbol", "security_name", "isin", "face_value", "asset_class", "category", "series",
                                "instrument_type", "expiry", "open", "high", "low", "close", "volume",
                                "turnover", "open_interest", "contract_name", "trading_date"]].copy()
                 print("Official NSE master instruments:", len(cash_rows))
@@ -160,7 +163,8 @@ def build(output_dir):
                 fo["security_name"] = fo.get("instrument_name", "")
                 fo["contract_name"] = fo.get("instrument_name", "")
                 fo["isin"] = None
-                keep = ["symbol", "security_name", "isin", "asset_class", "category", "series",
+                fo["face_value"] = None
+                keep = ["symbol", "security_name", "isin", "face_value", "asset_class", "category", "series",
                         "instrument_type", "expiry", "open", "high", "low", "close", "volume",
                         "turnover", "open_interest", "contract_name", "trading_date"]
                 for col in keep:

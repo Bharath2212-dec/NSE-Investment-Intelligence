@@ -47,7 +47,7 @@ These thresholds are research hypotheses, not validated predictive models. The s
 | Five-year history | Pipeline now supports legacy + UDiFF archives and enforces a five-year date-span gate; confirm actual latest coverage before presenting it as complete |
 | ETFs / REITs / InvITs | Classification depends on the official security master and instrument descriptions |
 | F&O | Official EOD source only; if NSE archives are unavailable, the dashboard reports unavailable rather than inventing values |
-| Fundamentals / PE / valuation | Not yet a verified, populated fundamentals dataset; do not present blank or unavailable ratios as calculated |
+| Fundamentals / valuation | Annual-report statement ratios are calculated where reported inputs exist; P/E, P/B and P/S use dated NSE EOD prices and reported capital inputs where available. EV/EBITDA is a clearly labelled PBT-based proxy, not standard EBIT-based EV/EBITDA. Per-ratio coverage and missing-input reasons remain explicit. |
 | Supply chain | Full NSE equity-universe queue; report retrieval and extraction are batched; named relationships remain incomplete until source evidence is found and reviewed |
 | Intraday / live streaming | Not implemented; no every-second market feed |
 | Trading / broker execution | Disabled; this is a read-only research project |

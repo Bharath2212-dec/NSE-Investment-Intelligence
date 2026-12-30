@@ -55,5 +55,24 @@ class BuildUniversePerformanceTests(unittest.TestCase):
             self.assertEqual(apply_lengths, [1])
 
 
+    def test_preserves_official_face_value_from_security_master(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            pd.DataFrame([{
+                "symbol": "RELIANCE", "security_name": "Reliance Industries Limited",
+                "isin": "INE002A01018", "series": "EQ", "open": 100, "high": 101,
+                "low": 99, "close": 100, "volume": 1000, "turnover": 100000,
+                "trading_date": "2026-12-24",
+            }]).to_csv(out / "all_securities.csv", index=False)
+            pd.DataFrame([{
+                "TckrSymb": "RELIANCE", "SctySrs": "EQ", "ISIN": "INE002A01018",
+                "FinInstrmNm": "Reliance Industries Limited", "FinInstrmTp": "0",
+                "SctyCtgy": "EQ", "SctySts": "ACTIVE", "ParVal": 10,
+            }]).to_csv(out / "nse_security_master.csv", index=False)
+            build(out)
+            universe = pd.read_csv(out / "market_universe.csv")
+            self.assertEqual(float(universe.loc[0, "face_value"]), 10.0)
+
+
 if __name__ == "__main__":
     unittest.main()
