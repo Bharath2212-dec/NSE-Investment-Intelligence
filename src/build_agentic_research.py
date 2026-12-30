@@ -13,8 +13,14 @@ import statistics
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.trade_decision_lab import committee_review
-from src.trade_risk_lab import monte_carlo_trade, position_size
+try:
+    # Direct workflow execution: `python src/build_agentic_research.py` puts src/ on sys.path.
+    from trade_decision_lab import committee_review
+    from trade_risk_lab import monte_carlo_trade, position_size
+except ModuleNotFoundError:
+    # Package-style execution and test imports.
+    from src.trade_decision_lab import committee_review
+    from src.trade_risk_lab import monte_carlo_trade, position_size
 
 
 def read_csv(path: Path):
