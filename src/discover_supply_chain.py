@@ -23,7 +23,7 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; NSEInvestmentIntelligence/1.0; public-disclosure-research)",
     "Accept": "text/html,application/pdf,*/*",
 }
-MAX_REFRESH_PER_RUN = 8
+MAX_REFRESH_PER_RUN = 16
 MAX_DISCOVERY_SECONDS = max(60, int(os.environ.get("SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS", "360")))
 MAX_PDFS_PER_COMPANY = 2
 MAX_PDF_BYTES = 30 * 1024 * 1024
