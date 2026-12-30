@@ -49,3 +49,8 @@ Kaggle may be used only after verifying the exact dataset owner, licence, date r
 - `fundamentals_data.json` (annual history + calculated quality ratios)
 - `company_data_coverage.json`
 - `integration_status.json`
+
+
+## Calculated annual statement ratios
+
+The fundamentals engine calculates net margin, ROA, ROE, equity/assets, revenue growth, current ratio, quick ratio, borrowings/equity, net debt, asset turnover, free cash flow and FCF margin when the underlying reported fields are present and unflagged. EBITDA margin and interest coverage are displayed only as explicitly labelled PBT-based proxies because PBT may include non-operating income. Each metric is null when its required source facts are absent. P/E uses a dated NSE EOD close divided by annual reported EPS; it is not TTM P/E. P/B, P/S and EV/EBITDA remain pending until dated market capitalisation/share-count and aligned valuation inputs are available.
