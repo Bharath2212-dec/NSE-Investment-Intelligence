@@ -54,3 +54,8 @@ Kaggle may be used only after verifying the exact dataset owner, licence, date r
 ## Calculated annual statement ratios
 
 The fundamentals engine calculates net margin, ROA, ROE, equity/assets, revenue growth, current ratio, quick ratio, borrowings/equity, net debt, asset turnover, free cash flow and FCF margin when the underlying reported fields are present and unflagged. EBITDA margin and interest coverage are displayed only as explicitly labelled PBT-based proxies because PBT may include non-operating income. Each metric is null when its required source facts are absent. P/E uses a dated NSE EOD close divided by annual reported EPS; it is not TTM P/E. P/B, P/S and EV/EBITDA remain pending until dated market capitalisation/share-count and aligned valuation inputs are available.
+
+
+## Dated market valuation inputs
+
+The NSE security-master parser preserves the official `ParVal` face value by symbol and equity series. Where a dated NSE EOD close, positive face value and reported paid-up equity share capital are all present, shares outstanding (crore) are derived as equity share capital (INR crore) divided by face value (INR/share), and market capitalisation is derived from the dated close. P/B and P/S then use the latest unflagged reported book equity and revenue. EV/EBITDA is emitted only as an explicitly labelled PBT-based proxy when both borrowings fields, cash and positive proxy EBITDA exist. This method is not suitable for non-standard/multiple share classes and must be reviewed against issuer filings; missing inputs remain null. Standard EBIT-based EV/EBITDA remains pending.
