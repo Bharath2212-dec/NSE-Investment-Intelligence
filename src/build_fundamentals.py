@@ -41,6 +41,34 @@ def safe_div(numerator, denominator):
     return n / d
 
 
+def calculate_market_multiples(price, face_value, equity_share_capital,
+                               book_equity, revenue, current_debt,
+                               noncurrent_debt, cash, ebitda_proxy):
+    """Calculate market multiples only from dated price and reported capital inputs.
+
+    Equity share capital and market capitalisation are INR crore. Dividing
+    capital by face value yields crore shares. EV/EBITDA is deliberately a
+    PBT-derived proxy because the source dataset does not standardise EBIT.
+    """
+    price, face_value = number(price), number(face_value)
+    capital = number(equity_share_capital)
+    shares_crore = safe_div(capital, face_value) if face_value and face_value > 0 else None
+    market_cap_crore = price * shares_crore if price is not None and shares_crore is not None else None
+    p_b = safe_div(market_cap_crore, book_equity)
+    p_s = safe_div(market_cap_crore, revenue)
+    ev_crore = None
+    if (market_cap_crore is not None and number(current_debt) is not None
+            and number(noncurrent_debt) is not None and number(cash) is not None):
+        ev_crore = market_cap_crore + number(current_debt) + number(noncurrent_debt) - number(cash)
+    ev_ebitda = safe_div(ev_crore, ebitda_proxy) if number(ebitda_proxy) and number(ebitda_proxy) > 0 else None
+    return {
+        "shares_outstanding_crore": shares_crore,
+        "market_cap_crore": market_cap_crore,
+        "enterprise_value_crore": ev_crore,
+        "pb": p_b, "ps": p_s, "ev_ebitda_pbt_proxy": ev_ebitda,
+    }
+
+
 def ratio(name, value, unit="%", formula="", inputs=None):
     return {
         "name": name,
@@ -176,6 +204,7 @@ def annual_dataset_company(company):
             "profit_before_tax": number(reported.get("pbt")),
             "total_assets": number(reported.get("assets")),
             "shareholders_equity": number(reported.get("equity")),
+            "equity_share_capital": first_number(reported, "equity_share_capital", "share_capital"),
             "operating_cash_flow": number(reported.get("cfo")),
             "current_assets": first_number(reported, "total_current_assets", "current_assets"),
             "current_liabilities": first_number(reported, "total_current_liabilities", "current_liabilities"),
@@ -204,9 +233,26 @@ def build(output_dir="output"):
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     companies = {}
-    # Use the latest actual NSE cash-equity EOD close from the same production
-    # dataset. Keep its date alongside every market-based multiple.
+    # Use the latest actual NSE cash-equity EOD close and the official
+    # security-master face value. Face value is never guessed from the symbol.
     market_prices = {}
+    face_values = {}
+    universe_path = out / "market_universe.csv"
+    if universe_path.is_file():
+        universe = pd.read_csv(universe_path, low_memory=False)
+        if {"symbol", "face_value"}.issubset(universe.columns):
+            universe["symbol"] = universe["symbol"].astype(str).str.strip().str.upper()
+            universe["face_value"] = pd.to_numeric(universe["face_value"], errors="coerce")
+            if "instrument_type" in universe:
+                universe = universe[universe["instrument_type"].astype(str).str.upper().eq("CASH")]
+            if "asset_class" in universe:
+                universe = universe[universe["asset_class"].astype(str).str.upper().eq("EQUITY")]
+            if "series" in universe and universe["series"].astype(str).str.upper().eq("EQ").any():
+                universe = universe[universe["series"].astype(str).str.upper().eq("EQ")]
+            universe = universe.dropna(subset=["face_value"]).sort_values("symbol")
+            for row in universe.drop_duplicates("symbol", keep="last").to_dict("records"):
+                if row["face_value"] > 0:
+                    face_values[row["symbol"]] = float(row["face_value"])
     price_path = out / "equities.csv"
     if price_path.is_file():
         prices = pd.read_csv(price_path, usecols=["trading_date", "symbol", "close"], low_memory=False)
@@ -219,6 +265,7 @@ def build(output_dir="output"):
             market_prices[row["symbol"]] = {
                 "close": float(row["close"]),
                 "date": row["trading_date"].date().isoformat(),
+                "face_value": face_values.get(row["symbol"]),
             }
     annual_path = out / "annual_report_financials.json"
     annual_payload = json.loads(annual_path.read_text(encoding="utf-8")) if annual_path.exists() else {}
@@ -271,17 +318,52 @@ def build(output_dir="output"):
                 pe_value = safe_div(market["close"], eps)
                 if pe_value is not None and pe_value > 0:
                     pe_calculated += 1
-            converted.setdefault("key_ratios", {}).setdefault("data", []).append(
+            facts = converted.get("reported_facts", {})
+            finance_costs = number(facts.get("finance_costs"))
+            depreciation = number(facts.get("depreciation_amortisation"))
+            pbt = number(facts.get("profit_before_tax"))
+            ebitda_proxy = (pbt + finance_costs + depreciation
+                            if pbt is not None and finance_costs is not None and depreciation is not None else None)
+            multiples = calculate_market_multiples(
+                market.get("close") if market else None,
+                market.get("face_value") if market else None,
+                facts.get("equity_share_capital"),
+                facts.get("shareholders_equity"),
+                facts.get("revenue"),
+                facts.get("current_borrowings"),
+                facts.get("non_current_borrowings"),
+                facts.get("cash_and_equivalents"),
+                ebitda_proxy,
+            )
+            converted.setdefault("key_ratios", {}).setdefault("data", []).extend([
                 ratio(
-                    "P/E",
-                    pe_value,
-                    unit="x",
+                    "P/E", pe_value, unit="x",
                     formula="Latest available NSE EOD close / latest unflagged annual-report EPS (annual EPS, not TTM).",
                     inputs=["latest NSE EOD close", "latest unflagged annual-report EPS"],
-                )
-            )
+                ),
+                ratio(
+                    "P/B", multiples["pb"], unit="x",
+                    formula="Dated market capitalisation / latest unflagged reported shareholders equity.",
+                    inputs=["NSE EOD close", "NSE security-master face value", "reported equity share capital", "reported shareholders equity"],
+                ),
+                ratio(
+                    "P/S", multiples["ps"], unit="x",
+                    formula="Dated market capitalisation / latest unflagged annual-report revenue.",
+                    inputs=["NSE EOD close", "NSE security-master face value", "reported equity share capital", "reported revenue"],
+                ),
+                ratio(
+                    "EV/EBITDA (PBT PROXY)", multiples["ev_ebitda_pbt_proxy"], unit="x",
+                    formula="(Market capitalisation + current borrowings + non-current borrowings - cash) / (PBT + finance costs + depreciation); PBT-based EBITDA proxy.",
+                    inputs=["dated NSE EOD close", "NSE security-master face value", "reported equity share capital", "current and non-current borrowings", "cash and equivalents", "PBT", "finance costs", "depreciation"],
+                ),
+            ])
             converted["market_price_as_of"] = market["date"] if market else None
             converted["market_price"] = market["close"] if market else None
+            converted["market_face_value"] = market.get("face_value") if market else None
+            converted["shares_outstanding_crore"] = multiples["shares_outstanding_crore"]
+            converted["market_cap_crore"] = multiples["market_cap_crore"]
+            converted["enterprise_value_crore"] = multiples["enterprise_value_crore"]
+            converted["valuation_input_method"] = "Shares outstanding = reported paid-up equity share capital (INR crore) / official NSE security-master face value (INR per share). Market cap and multiples are as of the latest available NSE EOD close. EV/EBITDA uses an explicitly labelled PBT-based EBITDA proxy."
             companies[symbol] = converted
             annual_imported += 1
     # Report only ratios actually emitted by this builder. Keep a per-metric
@@ -320,11 +402,11 @@ def build(output_dir="output"):
         ],
         "not_implemented_or_waiting_for_inputs": [
             "GROSS MARGIN", "OPERATING MARGIN", "ROCE", "INTEREST COVERAGE (REPORTED EBIT)",
-            "EV/EBITDA", "P/B", "P/S",
-            "EV/EBITDA", "P/B", "P/S"
+            "EV/EBITDA (standard EBIT/EBITDA)",
         ],
-        "valuation_ratios_waiting_for_market_inputs": ["EV/EBITDA", "P/B", "P/S"],
+        "valuation_ratios_waiting_for_market_inputs": ["P/B and P/S where official face value or reported equity share capital is missing", "EV/EBITDA standardisation pending; only PBT-based proxy is emitted where complete inputs exist"],
         "annual_eps_pe_companies_calculated": pe_calculated,
+        "market_valuation_methodology": "Market cap is derived only where a positive latest NSE EOD close, positive official NSE security-master face value and positive reported equity share capital are available. Shares outstanding (crore) = paid-up equity share capital (INR crore) / face value (INR/share). P/B and P/S use latest unflagged annual-report book equity and revenue. EV/EBITDA is explicitly labelled a PBT-based proxy and requires both borrowings fields, cash and positive proxy EBITDA. No missing inputs are imputed.",
         "official_nse_xbrl": {
             "raw_fact_count": len(xbrl_facts) if isinstance(xbrl_facts, list) else 0,
             "companies_matched_to_annual_dataset": xbrl_matched_companies,
@@ -333,7 +415,7 @@ def build(output_dir="output"):
             "standardised_metric_mapping": "not_yet_implemented; raw facts preserved without guessing taxonomy mappings",
         },
         "source_reconciliation_policy": "Public CC BY 4.0 annual-report extractions and official NSE XBRL are retained as separate evidence layers. No silent overwrite or unit/basis/period coercion is performed.",
-        "pe_methodology": "P/E is calculated only where positive, unflagged annual EPS and a dated NSE EOD close both exist. It is annual-EPS P/E, not TTM P/E. Current/quick ratios, borrowings-based debt/equity, net debt, cash-flow FCF and clearly labelled PBT/EBITDA proxies are calculated only from reported fields. P/B, P/S and EV/EBITDA remain null until shares and required balance-sheet / TTM inputs are sourced and date-aligned.",
+        "pe_methodology": "P/E is annual-EPS P/E, not TTM P/E. P/B and P/S are calculated only when dated market cap can be derived from paid-up equity share capital and official NSE face value. EV/EBITDA is shown only as a clearly labelled PBT-based proxy when both borrowings fields, cash and proxy EBITDA exist. Standard EBIT-based EV/EBITDA remains unimplemented.",
         "coverage_note": "Only ratios listed in ratios_calculated are emitted. Per-ratio populated-company counts are in ratio_coverage. Current and quick ratios require reported current assets, liabilities and inventory; debt ratios require reported borrowings; FCF requires reported CFO and capex. EBITDA and interest coverage are explicitly labelled proxies because PBT may include non-operating income. The annual-report extraction dataset is not independently verified against original issuer PDFs in this pipeline; flagged years are excluded. Unimplemented ratios are not presented as calculated.",
     }
     payload = {"status": status["status"], "generated_at_utc": status["generated_at_utc"],
