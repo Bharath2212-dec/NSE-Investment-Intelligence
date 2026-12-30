@@ -12,7 +12,7 @@ The generated `integration_status.json` is the deployment manifest for the Integ
 |---|---|---|
 | NSE company financial statements | Coverage UI and missing-input visibility | NSE / issuer annual and quarterly filing adapters, document parsing and review |
 | SEC issuer / XBRL | Contact guard and source status | Valid `SEC_CONTACT` secret and successful SEC access; SEC is not a substitute for NSE filings |
-| P/E, P/B, P/S, EV/EBITDA | Input-driven calculation functions | Filing facts, point-in-time price, EPS, book value, sales, debt, cash and shares |
+| Annual statement ratios | Net margin, ROA/ROE, revenue growth, current/quick ratio, debt/equity, net debt, asset turnover, FCF/FCF margin and clearly labelled PBT-based EBITDA/interest-coverage proxies where reported inputs exist | Wider reported-field coverage; original PDF verification for consequential use |\n| P/E, P/B, P/S, EV/EBITDA | P/E from dated NSE close / annual EPS; P/B, P/S and EV/EBITDA calculation functions | Date-aligned market cap/share count, book value, sales, debt and cash for the remaining multiples |
 | Peer benchmarks | Strict same-sector, same-industry and same-period median engine | Verified company classification and enough comparable observations |
 | DCF | Input-driven DCF function with WACC / terminal-growth validation | Filing-backed free cash flow, share count, net debt and explicit assumptions |
 | Business DNA | NSE issuer directory, evidence status and search page | Document discovery, extraction and human review of named relationships |
