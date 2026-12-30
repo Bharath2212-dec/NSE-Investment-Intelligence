@@ -91,5 +91,6 @@ jobs:
             output/annual_report_documents.json
             output/supply_chain_discovery_summary.json
             output/dataset_quality_report.json
+            output/dataset_quality_report_supply-chain.json
           if-no-files-found: error
           retention-days: 2
