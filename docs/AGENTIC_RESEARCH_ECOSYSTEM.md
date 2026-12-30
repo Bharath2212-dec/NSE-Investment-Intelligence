@@ -46,15 +46,15 @@ This is an NSE-first research, portfolio-risk and paper/backtest ecosystem. It i
 ## Upstream inventory and reuse policy
 | Project | Use in this NSE ecosystem | Treatment |
 |---|---|---|
-| OpenBB | Provider and agent-tool architecture | Adapt provider contracts; never assume free underlying data |
+| OpenBB | Provider and agent-tool architecture | Adapt provider contracts; upstream repository/licence identity needs a fresh legal check before source vendoring; never assume free underlying data |
 | ccxt | Crypto exchange API | Excluded from NSE project |
-| Kronos | Candle forecasting research | Optional isolated evaluation; no forecast treated as fact |
-| Microsoft Qlib | Quant research/backtest framework | Adapt only after point-in-time NSE data adapter |
-| Microsoft RD-Agent | Factor/model R&D automation | Sandbox only; no secrets or production writes |
-| daily_stock_analysis | Report/digest workflow | Rebuild around NSE filings and source links; do not copy Telegram secrets |
-| TradingAgents | Multi-agent committee design | Adapt role logic; pin upstream version and test claims |
+| Kronos | Candle forecasting research | MIT; optional isolated evaluation; no forecast treated as fact |
+| Microsoft Qlib | Quant research/backtest framework | MIT; adapt only after point-in-time NSE data adapter |
+| Microsoft RD-Agent | Factor/model R&D automation | MIT; sandbox only; no secrets or production writes |
+| ZhuLinsen/daily_stock_analysis | MIT-licensed multi-market AI reports, news and scheduled notifications | Rebuild only the NSE-specific report/data-provider layer; its current upstream is multi-market and relies on configurable external providers; never copy secrets or treat AI output as verified facts |
+| TradingAgents | Multi-agent committee design | Apache-2.0; adapt role logic; pin upstream version and test claims |
 | ai-hedge-fund | Investor persona research | Optional independent opinion; not an authority |
-| NautilusTrader | Event-driven backtest/paper architecture | Study/adapt after legal review; no live venue adapter |
+| NautilusTrader | Event-driven backtest/paper architecture | LGPL-3.0; study/adapt after legal review; no live venue adapter |
 | freqtrade | Crypto execution bot | Excluded; GPL-3.0 and wrong asset scope |
 | hummingbot | Crypto market making | Excluded; wrong asset scope |
 | QuantOS | Valuation, risk, factor and portfolio modules | Vendored separately in PR #102 under Apache-2.0 notices |
