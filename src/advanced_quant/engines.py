@@ -35,7 +35,7 @@ def svi_total_variance(k,a,b,rho,m,sigma):
 def fit_svi(log_moneyness,total_variance,max_iter=250):
     k,y=np.asarray(log_moneyness,float),np.asarray(total_variance,float)
     if k.ndim!=1 or y.shape!=k.shape or len(k)<5 or not np.isfinite(k).all() or not np.isfinite(y).all() or (y<=0).any(): raise ValueError("need >=5 finite paired observations and positive total variance")
-    span=max(float(np.ptp(k)),.1); p=np.array([max(float(y.min())*.5,1e-6),max(float(y.ptp()),.01),0.,float(np.median(k)),span/3]); step=np.array([.02,.03,.2,span/4,span/4])
+    span=max(float(np.ptp(k)),.1); p=np.array([max(float(y.min())*.5,1e-6),max(float(np.ptp(y)),.01),0.,float(np.median(k)),span/3]); step=np.array([.02,.03,.2,span/4,span/4])
     def loss(v):
         if v[0]<0 or v[1]<0 or abs(v[2])>=.999 or v[4]<=1e-6:return float("inf")
         return float(np.mean((svi_total_variance(k,*v)-y)**2))
