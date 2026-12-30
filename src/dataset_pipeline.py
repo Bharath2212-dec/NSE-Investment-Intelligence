@@ -214,8 +214,10 @@ def audit(stage: str, output_dir: str = "output") -> dict[str, Any]:
         },
     }
     root.mkdir(parents=True, exist_ok=True)
-    target = root / "dataset_quality_report.json"
-    target.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    serialized = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False)
+    target = root / f"dataset_quality_report_{stage}.json"
+    target.write_text(serialized, encoding="utf-8")
+    (root / "dataset_quality_report.json").write_text(serialized, encoding="utf-8")
     print(f"DATASET QUALITY [{stage}]: {report['status']}; "
           f"{len(checks)} files checked; {len(errors)} required errors; {len(warnings)} optional warnings")
     for issue in errors:
