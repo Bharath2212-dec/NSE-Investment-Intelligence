@@ -41,6 +41,14 @@ def safe_div(numerator, denominator):
     return n / d
 
 
+def cagr_percent(current, prior, years):
+    """CAGR only for positive, comparable endpoint values."""
+    current, prior = number(current), number(prior)
+    if years <= 0 or current is None or prior is None or current <= 0 or prior <= 0:
+        return None
+    return ((current / prior) ** (1 / years) - 1) * 100
+
+
 def calculate_market_multiples(price, face_value, equity_share_capital,
                                book_equity, revenue, current_debt,
                                noncurrent_debt, cash, ebitda_proxy):
@@ -112,10 +120,16 @@ def annual_dataset_company(company):
             finance_costs = first_number(reported, "finance_costs", "interest_expense")
             depreciation = first_number(reported, "depreciation_amortisation", "depreciation")
             capex = first_number(reported, "capex", "capital_expenditure")
+            # Missing debt components must not be treated as zero.
             total_debt = (current_debt + noncurrent_debt
                           if current_debt is not None and noncurrent_debt is not None
-                          else current_debt if noncurrent_debt is None
-                          else noncurrent_debt if current_debt is None else None)
+                          else None)
+            ebit_proxy = (number(reported.get("pbt")) + finance_costs
+                          if number(reported.get("pbt")) is not None and finance_costs is not None
+                          else None)
+            capital_employed = (assets - current_liabilities
+                                if assets is not None and current_liabilities is not None
+                                else None)
             fcf = (number(reported.get("cfo")) - abs(capex)
                    if number(reported.get("cfo")) is not None and capex is not None else None)
             ebitda_proxy = (number(reported.get("pbt")) + finance_costs + depreciation
@@ -128,8 +142,11 @@ def annual_dataset_company(company):
                       formula="Net profit / year-end total assets × 100 (source dataset methodology)",
                       inputs=["profit", "assets"]),
                 ratio("ROE", pct(profit, equity),
-                      formula="Net profit / year-end total equity × 100 (source dataset methodology)",
+                      formula="Net profit / year-end total equity × 100 (source dataset methodology; average equity preferred where available)",
                       inputs=["profit", "equity"]),
+                ratio("ROCE (EBIT PROXY)", pct(ebit_proxy, capital_employed),
+                      formula="(PBT + finance costs) / (total assets - current liabilities) × 100; EBIT proxy because standardised EBIT is not mapped",
+                      inputs=["pbt", "finance_costs", "total_assets", "total_current_liabilities"]),
                 ratio("EQUITY / ASSETS", pct(equity, assets),
                       formula="Year-end total equity / total assets × 100", inputs=["equity", "assets"]),
                 ratio("REVENUE GROWTH",
@@ -184,6 +201,22 @@ def annual_dataset_company(company):
             })
             if safe:
                 previous, previous_year = reported, year
+        # Rolling growth uses only clean positive endpoints exactly 3 or 5 FYs apart.
+        by_year = {int(row["fiscal_year"]): row for row in history
+                   if row.get("quality") == "UNFLAGGED" and str(row.get("fiscal_year", "")).isdigit()}
+        for row in history:
+            year = int(row["fiscal_year"]) if str(row.get("fiscal_year", "")).isdigit() else 0
+            current = row.get("reported", {}) or {}
+            for metric, field in (("REVENUE", "revenue"), ("NET PROFIT", "profit"), ("EPS", "eps")):
+                for period in (3, 5):
+                    prior_row = by_year.get(year - period)
+                    prior = (prior_row.get("reported", {}) or {}) if prior_row else {}
+                    value = cagr_percent(current.get(field), prior.get(field), period) if row.get("quality") == "UNFLAGGED" and prior_row else None
+                    row.setdefault("ratios", []).append(ratio(
+                        f"{metric} CAGR ({period}Y)", value,
+                        formula=f"(({field} current FY / {field} {period} FYs earlier) ^ (1/{period}) - 1) × 100; clean positive endpoints only",
+                        inputs=[field, f"{field} {period} fiscal years earlier"],
+                    ))
         history_by_basis[basis] = history
     chosen = history_by_basis.get(preferred, [])
     valid = [x for x in chosen if x.get("quality") == "UNFLAGGED"]
@@ -401,11 +434,20 @@ def build(output_dir="output"):
         "ratios_calculated": emitted_ratio_names,
         "ratio_coverage": ratio_coverage,
         "implemented_annual_statement_ratios": [
-            "NET MARGIN", "ROA", "ROE", "EQUITY / ASSETS", "REVENUE GROWTH", "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT", "INTEREST COVERAGE (PBT PROXY)", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN", "EBITDA MARGIN (PROXY)", "P/E", "P/B", "P/S", "EV/EBITDA (PBT PROXY)"
+            "NET MARGIN", "ROA", "ROE", "ROCE (EBIT PROXY)", "EQUITY / ASSETS", "REVENUE GROWTH", "REVENUE CAGR (3Y)", "REVENUE CAGR (5Y)", "NET PROFIT CAGR (3Y)", "NET PROFIT CAGR (5Y)", "EPS CAGR (3Y)", "EPS CAGR (5Y)", "CURRENT RATIO", "QUICK RATIO", "DEBT / EQUITY", "NET DEBT", "INTEREST COVERAGE (PBT PROXY)", "ASSET TURNOVER", "FREE CASH FLOW", "FCF MARGIN", "EBITDA MARGIN (PROXY)", "P/E", "P/B", "P/S", "EV/EBITDA (PBT PROXY)"
         ],
         "not_implemented_or_waiting_for_inputs": [
-            "GROSS MARGIN", "OPERATING MARGIN", "ROCE", "INTEREST COVERAGE (REPORTED EBIT)",
-            "EV/EBITDA (standard EBIT/EBITDA)",
+            "GROSS MARGIN", "OPERATING MARGIN", "PEG (requires forward EPS growth estimate)",
+            "DIVIDEND YIELD (requires dated dividend-per-share/corporate-action data)",
+            "PROMOTER / FII / DII HOLDING (requires dated exchange shareholding-pattern filings)",
+            "INTEREST COVERAGE (REPORTED EBIT)", "EV/EBITDA (standard EBIT/EBITDA)",
+        ],
+        "metric_readiness": [
+            {"metric": "PEG", "status": "awaiting_forward_growth_estimate", "reason": "No verified forward EPS growth consensus input is connected; historical growth is not substituted for forward growth."},
+            {"metric": "DIVIDEND YIELD", "status": "awaiting_dividend_per_share_and_price", "reason": "Requires dividend per share with ex-date alignment to the dated NSE close."},
+            {"metric": "PROMOTER / FII / DII HOLDING", "status": "awaiting_shareholding_pattern_feed", "reason": "Requires dated issuer shareholding-pattern filings; no ownership percentages are inferred."},
+            {"metric": "ROCE", "status": "calculated_as_ebit_proxy", "reason": "Uses PBT plus finance costs over capital employed; not represented as reported EBIT."},
+            {"metric": "3Y / 5Y CAGR", "status": "calculated_where_clean_endpoints_exist", "reason": "Only exact fiscal-year endpoints with positive, unflagged values are used."},
         ],
         "valuation_ratios_waiting_for_market_inputs": ["P/B and P/S where official face value or reported equity share capital is missing", "EV/EBITDA standardisation pending; only PBT-based proxy is emitted where complete inputs exist"],
         "annual_eps_pe_companies_calculated": pe_calculated,
@@ -419,7 +461,7 @@ def build(output_dir="output"):
         },
         "source_reconciliation_policy": "Public CC BY 4.0 annual-report extractions and official NSE XBRL are retained as separate evidence layers. No silent overwrite or unit/basis/period coercion is performed.",
         "pe_methodology": "P/E is annual-EPS P/E, not TTM P/E. P/B and P/S are calculated only when dated market cap can be derived from paid-up equity share capital and official NSE face value. EV/EBITDA is shown only as a clearly labelled PBT-based proxy when both borrowings fields, cash and proxy EBITDA exist. Standard EBIT-based EV/EBITDA remains unimplemented.",
-        "coverage_note": "Only ratios listed in ratios_calculated are emitted. Per-ratio populated-company counts are in ratio_coverage. Current and quick ratios require reported current assets, liabilities and inventory; debt ratios require reported borrowings; FCF requires reported CFO and capex. EBITDA and interest coverage are explicitly labelled proxies because PBT may include non-operating income. The annual-report extraction dataset is not independently verified against original issuer PDFs in this pipeline; flagged years are excluded. Unimplemented ratios are not presented as calculated.",
+        "coverage_note": "Only ratios listed in ratios_calculated are emitted. Per-ratio populated-company counts are in ratio_coverage. Current and quick ratios require reported current assets, liabilities and inventory; debt ratios require both reported borrowings components and equity (a missing component is not assumed zero); FCF requires reported CFO and capex. ROCE, EBITDA and interest coverage are explicitly labelled PBT-based EBIT/EBITDA proxies because PBT may include non-operating income. 3Y/5Y CAGRs require exact positive unflagged endpoints. PEG, dividend yield and ownership mix await forward-growth, corporate-action and shareholding-pattern inputs. The annual-report extraction dataset is not independently verified against original issuer PDFs in this pipeline; flagged years are excluded. Unimplemented ratios are not presented as calculated.",
     }
     payload = {"status": status["status"], "generated_at_utc": status["generated_at_utc"],
                "coverage": status, "companies": companies}
