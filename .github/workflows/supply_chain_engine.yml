@@ -88,14 +88,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nse-supply-chain-engine
+          # Keep this artifact rooted at output/ so download-artifact
+          # places files directly in the dashboard's output/ directory.
+          # Including data/supply_chain/documents here changes the common
+          # ancestor to the repository root and creates output/output/... on download.
           path: |
             output/supply_chain.html
             output/supply_chain_data.json
             output/business_dna_graph.json
             output/annual_report_documents.json
             output/supply_chain_discovery_summary.json
-            data/supply_chain/documents/
             output/dataset_quality_report.json
             output/dataset_quality_report_supply-chain.json
           if-no-files-found: error
+          retention-days: 2
+
+      - name: Publish source-document archive separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: nse-supply-chain-source-documents
+          path: data/supply_chain/documents/
+          if-no-files-found: ignore
           retention-days: 2
