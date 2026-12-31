@@ -1,5 +1,6 @@
 import unittest
-from src.valuation_models import (calculate_dcf, calculate_multiples, calculate_peer_median,\n                                  calculate_graham_number, calculate_graham_formula)
+from src.valuation_models import (calculate_dcf, calculate_multiples, calculate_peer_median,
+                                  calculate_graham_number, calculate_graham_formula)
 
 
 class ValuationModelTests(unittest.TestCase):
@@ -73,8 +74,8 @@ class ValuationModelTests(unittest.TestCase):
         result = calculate_graham_formula(eps=10, expected_growth_pct=8,
             aaa_bond_yield_pct=8, market_price=100)
         self.assertEqual(result["status"], "CALCULATED")
-        self.assertAlmostEqual(result["intrinsic_value_per_share"], 203.5, places=4)
-        self.assertAlmostEqual(result["margin_of_safety_pct"], 103.5, places=4)
+        self.assertAlmostEqual(result["intrinsic_value_per_share"], 134.75, places=4)
+        self.assertAlmostEqual(result["margin_of_safety_pct"], 34.75, places=4)
 
     def test_graham_formula_never_invents_growth_or_bond_yield(self):
         result = calculate_graham_formula(eps=10, expected_growth_pct=None,
