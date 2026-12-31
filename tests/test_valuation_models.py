@@ -1,5 +1,5 @@
 import unittest
-from src.valuation_models import calculate_dcf, calculate_multiples, calculate_peer_median
+from src.valuation_models import (calculate_dcf, calculate_multiples, calculate_peer_median,\n                                  calculate_graham_number, calculate_graham_formula)
 
 
 class ValuationModelTests(unittest.TestCase):
@@ -57,6 +57,30 @@ class ValuationModelTests(unittest.TestCase):
         self.assertEqual(result["status"],"CALCULATED")
         self.assertGreater(result["intrinsic_value_per_share"],0)
         self.assertIsNotNone(result["margin_of_safety_pct"])
+
+
+    def test_graham_number_uses_positive_eps_and_book_value(self):
+        result = calculate_graham_number(eps=10, book_value_per_share=100)
+        self.assertEqual(result["status"], "CALCULATED")
+        self.assertAlmostEqual(result["intrinsic_value_per_share"], (22500 ** 0.5), places=4)
+
+    def test_graham_number_rejects_negative_inputs(self):
+        result = calculate_graham_number(eps=-1, book_value_per_share=100)
+        self.assertEqual(result["status"], "NOT_MEANINGFUL")
+        self.assertIsNone(result["intrinsic_value_per_share"])
+
+    def test_graham_formula_uses_explicit_growth_and_bond_yield(self):
+        result = calculate_graham_formula(eps=10, expected_growth_pct=8,
+            aaa_bond_yield_pct=8, market_price=100)
+        self.assertEqual(result["status"], "CALCULATED")
+        self.assertAlmostEqual(result["intrinsic_value_per_share"], 203.5, places=4)
+        self.assertAlmostEqual(result["margin_of_safety_pct"], 103.5, places=4)
+
+    def test_graham_formula_never_invents_growth_or_bond_yield(self):
+        result = calculate_graham_formula(eps=10, expected_growth_pct=None,
+            aaa_bond_yield_pct=None)
+        self.assertEqual(result["status"], "MISSING_INPUTS")
+        self.assertIsNone(result["intrinsic_value_per_share"])
 
     def test_dcf_rejects_invalid_discount_and_terminal_growth(self):
         result=calculate_dcf(current_fcf=100,growth_rates=[.1],wacc=.03,
