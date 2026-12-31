@@ -171,6 +171,7 @@ def search_documents(session, symbol, company_name):
         f'"{company_name}" "{symbol}" annual report filetype:pdf',
         f'"{company_name}" BRSR sustainability report filetype:pdf',
         f'"{company_name}" investor relations annual report PDF',
+        f'site:nsearchives.nseindia.com "{symbol}" annual report OR BRSR',
         f'site:bseindia.com "{company_name}" annual report OR XBRL',
         f'site:mca.gov.in "{company_name}" XBRL financial statements',
     ]
