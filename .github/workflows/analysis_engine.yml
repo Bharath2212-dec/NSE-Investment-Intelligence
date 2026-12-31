@@ -39,6 +39,14 @@ jobs:
       - name: Build cash and derivatives market universe
         run: python src/build_universe.py --output-dir output
 
+      - name: Restore Kaggle research dataset cache
+        uses: actions/cache@v4
+        with:
+          path: data/external/kaggle
+          key: ${{ runner.os }}-kaggle-research-v1-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-kaggle-research-v1-
+
       - name: Install optional TejHQ EOD validation connector
         run: pip install tejhq
 
