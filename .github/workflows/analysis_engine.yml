@@ -39,6 +39,21 @@ jobs:
       - name: Build cash and derivatives market universe
         run: python src/build_universe.py --output-dir output
 
+      - name: Install optional TejHQ EOD validation connector
+        run: pip install tejhq
+
+      - name: Pull secondary EOD validation and optional Kaggle research datasets
+        env:
+          TEJHQ_API_KEY: ${{ secrets.TEJHQ_API_KEY }}
+          TEJHQ_VALIDATION_LIMIT: "250"
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_DATASET_SLUGS: ${{ vars.KAGGLE_DATASET_SLUGS }}
+        run: |
+          if [ -n "$KAGGLE_API_TOKEN" ] && [ -n "$KAGGLE_DATASET_SLUGS" ]; then
+            pip install kaggle
+          fi
+          python src/build_external_data_sources.py --output-dir output --tej-limit 250
+
       - name: Restore annual-report dataset cache
         uses: actions/cache@v4
         with:
@@ -101,7 +116,7 @@ jobs:
       - name: Validate analysis-engine outputs
         run: |
           set -euo pipefail
-          python -m py_compile src/build_market_regime.py src/build_market_structure.py src/build_strategy_research.py src/build_trading_research_agents.py src/strategy_survival_lab.py src/build_nse_financials.py src/import_annual_report_dataset.py src/build_fundamentals.py src/discover_supply_chain.py src/build_supply_chain.py src/build_investment_catalogues.py src/build_corporate_intelligence.py src/build_put_call_parity.py src/build_ai_research.py src/trade_decision_lab.py src/trade_risk_lab.py src/build_agentic_research.py src/model_checker.py src/valuation_models.py src/build_integration_status.py
+          python -m py_compile src/build_external_data_sources.py src/build_market_regime.py src/build_market_structure.py src/build_strategy_research.py src/build_trading_research_agents.py src/strategy_survival_lab.py src/build_nse_financials.py src/import_annual_report_dataset.py src/build_fundamentals.py src/discover_supply_chain.py src/build_supply_chain.py src/build_investment_catalogues.py src/build_corporate_intelligence.py src/build_put_call_parity.py src/build_ai_research.py src/trade_decision_lab.py src/trade_risk_lab.py src/build_agentic_research.py src/model_checker.py src/valuation_models.py src/build_integration_status.py
           python -m unittest discover -s tests -p 'test_*.py'
           # Unavailable models remain WARN; malformed or missing core models fail CI.
           python src/model_checker.py --output-dir output
