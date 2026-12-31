@@ -161,3 +161,64 @@ def calculate_dcf(*, current_fcf: Any, growth_rates: Iterable[Any],
                                  if price is not None and price > 0 else None),
     }
     return result
+
+
+def calculate_graham_number(*, eps: Any, book_value_per_share: Any) -> dict[str, Any]:
+    """Calculate Graham Number: sqrt(22.5 × positive EPS × positive BVPS).
+
+    This is a conservative asset-and-earnings screen, not a full intrinsic
+    value model. Negative or missing inputs are never coerced to zero.
+    """
+    earnings, book = _number(eps), _number(book_value_per_share)
+    missing = [name for name, value in (("eps", earnings), ("book_value_per_share", book))
+               if value is None]
+    if missing:
+        return {"status": "MISSING_INPUTS", "missing_inputs": missing,
+                "formula": "sqrt(22.5 × EPS × book value per share)",
+                "intrinsic_value_per_share": None}
+    if earnings <= 0 or book <= 0:
+        return {"status": "NOT_MEANINGFUL", "missing_inputs": [],
+                "reason": "Graham Number requires positive EPS and positive book value per share.",
+                "formula": "sqrt(22.5 × EPS × book value per share)",
+                "intrinsic_value_per_share": None}
+    value = math.sqrt(22.5 * earnings * book)
+    return {"status": "CALCULATED", "formula": "sqrt(22.5 × EPS × book value per share)",
+            "eps": earnings, "book_value_per_share": book,
+            "intrinsic_value_per_share": round(value, 4)}
+
+
+def calculate_graham_formula(*, eps: Any, expected_growth_pct: Any,
+                             aaa_bond_yield_pct: Any,
+                             market_price: Any = None) -> dict[str, Any]:
+    """Calculate Graham's revised intrinsic-value formula.
+
+    V = EPS × (8.5 + 2g) × 4.4 / Y, where g and Y are percentages
+    (e.g. 8 for 8%, not 0.08). The 4.4 constant is Graham's historical
+    reference AAA bond yield. Supply a dated, sourced current AAA yield;
+    never silently substitute 4.4 for the live yield.
+    """
+    earnings = _number(eps)
+    growth = _number(expected_growth_pct)
+    bond_yield = _number(aaa_bond_yield_pct)
+    price = _number(market_price)
+    missing = [name for name, value in (("eps", earnings),
+               ("expected_growth_pct", growth), ("aaa_bond_yield_pct", bond_yield))
+               if value is None]
+    if missing:
+        return {"status": "MISSING_INPUTS", "missing_inputs": missing,
+                "formula": "EPS × (8.5 + 2g) × 4.4 / Y",
+                "intrinsic_value_per_share": None}
+    if earnings <= 0 or growth < 0 or bond_yield <= 0:
+        return {"status": "NOT_MEANINGFUL", "missing_inputs": [],
+                "reason": "EPS and AAA bond yield must be positive; expected growth cannot be negative.",
+                "formula": "EPS × (8.5 + 2g) × 4.4 / Y",
+                "intrinsic_value_per_share": None}
+    value = earnings * (8.5 + 2 * growth) * 4.4 / bond_yield
+    return {"status": "CALCULATED", "formula": "EPS × (8.5 + 2g) × 4.4 / Y",
+            "eps": earnings, "expected_growth_pct": growth,
+            "aaa_bond_yield_pct": bond_yield,
+            "intrinsic_value_per_share": round(value, 4),
+            "market_price": price,
+            "margin_of_safety_pct": (round((value / price - 1) * 100, 4)
+                                     if price is not None and price > 0 else None),
+            "assumption_note": "Growth is an explicit analyst input; AAA yield must be dated and sourced. Graham's formula is a screening estimate, not a guaranteed fair value."}
