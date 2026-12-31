@@ -25,7 +25,7 @@ HEADERS = {
 }
 MAX_REFRESH_PER_RUN = max(16, int(os.environ.get("SUPPLY_CHAIN_REFRESH_LIMIT", "80")))
 MAX_DISCOVERY_SECONDS = max(60, int(os.environ.get("SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS", "360")))
-MAX_PDFS_PER_COMPANY = max(2, int(os.environ.get("SUPPLY_CHAIN_MAX_PDFS_PER_COMPANY", "5")))
+MAX_PDFS_PER_COMPANY = max(2, int(os.environ.get("SUPPLY_CHAIN_MAX_PDFS_PER_COMPANY", "3")))
 MAX_PDF_BYTES = 50 * 1024 * 1024
 EXTRACTOR_VERSION = 7
 DOCUMENT_DIR = BASE / "documents"
@@ -171,8 +171,7 @@ def search_documents(session, symbol, company_name):
         f'"{company_name}" "{symbol}" annual report filetype:pdf',
         f'"{company_name}" BRSR sustainability report filetype:pdf',
         f'"{company_name}" investor relations annual report PDF',
-        f'site:bseindia.com "{company_name}" annual report',
-        f'site:nsearchives.nseindia.com "{symbol}" annual report',
+        f'site:bseindia.com "{company_name}" annual report OR XBRL',
         f'site:mca.gov.in "{company_name}" XBRL financial statements',
     ]
     found = []
@@ -201,7 +200,6 @@ def search_documents(session, symbol, company_name):
     providers = [
         ("duckduckgo", "https://html.duckduckgo.com/html/", "html"),
         ("bing_rss", "https://www.bing.com/search", "rss"),
-        ("google_news_rss", "https://news.google.com/rss/search", "rss"),
     ]
     for provider, endpoint, mode in providers:
         provider_count = 0
