@@ -52,7 +52,7 @@ jobs:
           NSE_DATA_PERMISSION: ${{ secrets.NSE_DATA_PERMISSION }}
           SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS: "720"
           SUPPLY_CHAIN_REFRESH_LIMIT: "80"
-          SUPPLY_CHAIN_MAX_PDFS_PER_COMPANY: "5"
+          SUPPLY_CHAIN_MAX_PDFS_PER_COMPANY: "3"
         run: python src/discover_supply_chain.py --output-dir output
 
       - name: Build company supply-chain intelligence
