@@ -26,12 +26,18 @@ class SupplyChainSearchFallbackTests(unittest.TestCase):
         </item></channel></rss>
         """
         session = Mock()
-        session.get.side_effect = [ddg, bing]
+        def response_for_url(url, **kwargs):
+            return ddg if "duckduckgo.com" in url else bing
+        session.get.side_effect = response_for_url
 
         docs = search_documents(session, "TESTCO", "Test Company Limited")
 
-        self.assertEqual(session.get.call_count, 2)
-        self.assertEqual(session.get.call_args_list[0].kwargs["params"]["q"], "Test Company Limited TESTCO annual report PDF")
+        # Six targeted filing queries are sent to each of the two providers.
+        self.assertEqual(session.get.call_count, 12)
+        self.assertIn("annual report", session.get.call_args_list[0].kwargs["params"]["q"].lower())
+        self.assertIn("brsr", session.get.call_args_list[1].kwargs["params"]["q"].lower())
+        self.assertTrue(all("duckduckgo.com" in call.args[0] for call in session.get.call_args_list[:6]))
+        self.assertTrue(all("bing.com" in call.args[0] for call in session.get.call_args_list[6:]))
         self.assertEqual(
             {doc["url"] for doc in docs},
             {
