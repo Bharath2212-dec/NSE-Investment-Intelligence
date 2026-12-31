@@ -52,36 +52,33 @@ def load_universe(path: Path) -> pd.DataFrame:
     frame = frame[frame["symbol"].ne("")].drop_duplicates("symbol")
     return frame
 
-def collect_tejhq(universe: pd.DataFrame, output: Path, limit: int) -> dict:
-    status = {"provider":"TejHQ","status":"NOT_CONFIGURED","rows":0,"symbols_requested":0,"errors":[]}
+def load_tej_validation(output: Path) -> dict:
+    """Reuse the five-year TejHQ reconciliation produced by the data engine.
+
+    Do not redownload the same history per symbol or publish third-party raw rows.
+    """
+    report_path = output / "tej_validation.json"
+    if not report_path.exists():
+        return {"provider":"TejHQ","status":"NOT_RUN","note":"Five-year TejHQ reconciliation report is missing."}
     try:
-        from tej import Client
-    except ImportError:
-        status["status"] = "SDK_NOT_INSTALLED"
-        return status
-    key = os.environ.get("TEJHQ_API_KEY", "").strip()
-    client = Client(api_key=key) if key else Client()
-    symbols = universe["symbol"].head(max(1, min(limit, 450))).tolist()
-    status["symbols_requested"] = len(symbols)
-    rows = []
-    for symbol in symbols:
-        try:
-            records = client.ohlcv(symbol, "nse")
-            if not isinstance(records, list):
-                raise ValueError("Unexpected response type")
-            for row in records:
-                if not isinstance(row, dict) or not row.get("date"):
-                    continue
-                rows.append({"symbol":symbol,"date":row.get("date"),"open":row.get("open"),"high":row.get("high"),"low":row.get("low"),"close":row.get("close"),"volume":row.get("volume"),"source":"TejHQ secondary EOD","source_url":"https://github.com/tejhq/tej-bazaar"})
-        except Exception as exc:
-            status["errors"].append({"symbol":symbol,"error":str(exc)[:180]})
-    if rows:
-        df = pd.DataFrame(rows).drop_duplicates(["symbol","date"], keep="last")
-        df.to_csv(output / "tejhq_eod_validation.csv", index=False)
-        status.update({"status":"AVAILABLE","rows":len(df),"symbols_returned":int(df["symbol"].nunique()),"first_date":str(df["date"].min()),"last_date":str(df["date"].max()),"file":"tejhq_eod_validation.csv"})
-    else:
-        status["status"] = "NO_DATA"
-    return status
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        return {
+            "provider":"TejHQ",
+            "status":str(report.get("status","unavailable")).upper(),
+            "dataset":report.get("dataset","tejhq/indian-markets"),
+            "matched_rows":int(report.get("matched_rows") or 0),
+            "matched_dates":int(report.get("matched_dates") or 0),
+            "local_as_of":report.get("local_as_of"),
+            "tej_as_of":report.get("tej_as_of"),
+            "within_0_5pct":report.get("within_0_5pct"),
+            "median_abs_difference_pct":report.get("median_abs_difference_pct"),
+            "p95_abs_difference_pct":report.get("p95_abs_difference_pct"),
+            "years_checked":report.get("years_checked",[]),
+            "years_unavailable":report.get("years_unavailable",[]),
+            "note":report.get("note","")
+        }
+    except Exception as exc:
+        return {"provider":"TejHQ","status":"INVALID_REPORT","note":str(exc)[:300]}
 
 def inspect_kaggle_datasets(output: Path) -> dict:
     """Optional Kaggle ingestion. Dataset slugs must be explicitly allowlisted by env."""
@@ -114,11 +111,11 @@ def inspect_kaggle_datasets(output: Path) -> dict:
             entries.append({"slug":slug,"status":"ERROR","error":str(exc)[:300]})
     return {"provider":"Kaggle","status":"REVIEWED" if entries else "NOT_CONFIGURED","datasets":entries,"storage":"data/external/kaggle (not published to public site)"}
 
-def build(output_dir="output", tej_limit=250):
+def build(output_dir="output"):
     out = Path(output_dir); out.mkdir(parents=True, exist_ok=True)
     universe_path = out / "market_universe.csv"
     universe = load_universe(universe_path) if universe_path.exists() else pd.DataFrame(columns=["symbol"])
-    tej = collect_tejhq(universe, out, tej_limit) if len(universe) else {"provider":"TejHQ","status":"UNIVERSE_MISSING","rows":0}
+    tej = load_tej_validation(out)
     kaggle = inspect_kaggle_datasets(out)
     catalogue = {
         "schema_version":"1.0",
@@ -139,6 +136,5 @@ def build(output_dir="output", tej_limit=250):
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--output-dir",default="output")
-    parser.add_argument("--tej-limit",type=int,default=int(os.environ.get("TEJHQ_VALIDATION_LIMIT","250")))
     args=parser.parse_args()
-    build(args.output_dir,args.tej_limit)
+    build(args.output_dir)
