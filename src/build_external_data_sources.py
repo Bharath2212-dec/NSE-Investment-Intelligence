@@ -104,7 +104,8 @@ def inspect_kaggle_datasets(output: Path) -> dict:
                 entries.append({"slug":slug,"status":"METADATA_FAILED","error":meta.stderr[-500:]}); continue
             metadata_path = target / "dataset-metadata.json"
             metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.exists() else {}
-            license_name = str(metadata.get("licenseName") or metadata.get("licenses", [{}])[0].get("name","") if isinstance(metadata.get("licenses"),list) else metadata.get("licenseName",""))
+            licenses = metadata.get("licenses") or []
+            license_name = str(metadata.get("licenseName") or (licenses[0].get("name", "") if isinstance(licenses, list) and licenses and isinstance(licenses[0], dict) else ""))
             if not any(x in license_name.lower() for x in ("cc0","cc by 4.0","creativecommons attribution 4.0")):
                 entries.append({"slug":slug,"status":"BLOCKED_LICENSE_REVIEW","license":license_name,"metadata":metadata,"note":"Not downloaded: explicit permissive licence not established."}); continue
             dl = subprocess.run(["kaggle","datasets","download","-d",slug,"-p",str(target),"--unzip"],capture_output=True,text=True,timeout=300)
