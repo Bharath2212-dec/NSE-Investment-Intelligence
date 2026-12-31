@@ -45,7 +45,8 @@ CONTRACTS = {
         "optional": ["nse_financial_facts.json", "nse_financial_filings.json",
                      "annual_report_financials.json", "fo_put_call_parity.json",
                      "fo_put_call_parity.csv", "fo_put_call_parity_status.json",
-                     "corporate_intelligence_events.csv", "supply_chain_data.json"],
+                     "corporate_intelligence_events.csv", "supply_chain_data.json",
+                     "external_data_sources.json", "external_data_sources_status.json", "tejhq_eod_validation.csv"],
     },
     "supply-chain": {
         "required": {
