@@ -47,7 +47,7 @@ jobs:
           TEJHQ_API_KEY: ${{ secrets.TEJHQ_API_KEY }}
           TEJHQ_VALIDATION_LIMIT: "250"
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-          KAGGLE_DATASET_SLUGS: ${{ vars.KAGGLE_DATASET_SLUGS }}
+          KAGGLE_DATASET_SLUGS: ${{ vars.KAGGLE_DATASET_SLUGS || 'rohanrao/nifty50-stock-market-data' }}
         run: |
           if [ -n "$KAGGLE_API_TOKEN" ] && [ -n "$KAGGLE_DATASET_SLUGS" ]; then
             pip install kaggle
