@@ -23,11 +23,12 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; NSEInvestmentIntelligence/1.0; public-disclosure-research)",
     "Accept": "text/html,application/pdf,*/*",
 }
-MAX_REFRESH_PER_RUN = 16
+MAX_REFRESH_PER_RUN = max(16, int(os.environ.get("SUPPLY_CHAIN_REFRESH_LIMIT", "80")))
 MAX_DISCOVERY_SECONDS = max(60, int(os.environ.get("SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS", "360")))
-MAX_PDFS_PER_COMPANY = 2
-MAX_PDF_BYTES = 30 * 1024 * 1024
-EXTRACTOR_VERSION = 6
+MAX_PDFS_PER_COMPANY = max(2, int(os.environ.get("SUPPLY_CHAIN_MAX_PDFS_PER_COMPANY", "5")))
+MAX_PDF_BYTES = 50 * 1024 * 1024
+EXTRACTOR_VERSION = 7
+DOCUMENT_DIR = BASE / "documents"
 NSE_HOME = "https://www.nseindia.com"
 NSE_ANNUAL_REPORT_API = "https://www.nseindia.com/api/annual-reports"
 NSE_BRSR_API = "https://www.nseindia.com/api/corporate-filings-business-sustainability-reports"
@@ -166,7 +167,14 @@ def search_documents(session, symbol, company_name):
     """
     # Keep the query broad enough for public indexes; strict quotes + OR + filetype
     # operators returned empty result sets for many otherwise searchable issuers.
-    query = f"{company_name} {symbol} annual report PDF"
+    queries = [
+        f'"{company_name}" "{symbol}" annual report filetype:pdf',
+        f'"{company_name}" BRSR sustainability report filetype:pdf',
+        f'"{company_name}" investor relations annual report PDF',
+        f'site:bseindia.com "{company_name}" annual report',
+        f'site:nsearchives.nseindia.com "{symbol}" annual report',
+        f'site:mca.gov.in "{company_name}" XBRL financial statements',
+    ]
     found = []
 
     def add_result(href, title):
@@ -191,38 +199,38 @@ def search_documents(session, symbol, company_name):
 
     # DuckDuckGo HTML results.
     providers = [
-        ("duckduckgo", "https://html.duckduckgo.com/html/", {"q": query}),
-        # Bing RSS is a lightweight public search endpoint and has a different
-        # failure mode from DDG's HTML challenge pages.
-        ("bing_rss", "https://www.bing.com/search", {"q": query, "format": "rss"}),
+        ("duckduckgo", "https://html.duckduckgo.com/html/", "html"),
+        ("bing_rss", "https://www.bing.com/search", "rss"),
+        ("google_news_rss", "https://news.google.com/rss/search", "rss"),
     ]
-    for provider, endpoint, params in providers:
-        try:
-            response = session.get(endpoint, params=params, timeout=4,
-                                   headers={"Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"})
-            response.raise_for_status()
-            if provider == "duckduckgo":
-                soup = BeautifulSoup(response.content, "html.parser")
-                for link in soup.select("a.result__a"):
-                    add_result(link.get("href", ""), link.get_text(" ", strip=True))
-            else:
-                # Use Python's standard-library XML parser: it is always present
-                # on GitHub runners, unlike BeautifulSoup's optional lxml/xml parser.
-                root = ET.fromstring(response.content)
-                local_name = lambda tag: tag.rsplit("}", 1)[-1].lower()
-                for item in root.iter():
-                    if local_name(item.tag) not in {"item", "entry"}:
-                        continue
-                    title = next((node for node in item if local_name(node.tag) == "title"), None)
-                    link = next((node for node in item if local_name(node.tag) == "link"), None)
-                    href = ""
-                    if link is not None:
-                        href = (link.text or "").strip() or link.attrib.get("href", "")
-                    if href:
-                        add_result(href, "".join(title.itertext()).strip() if title is not None else "")
-            print(f"Supply-chain search {provider} {symbol}: {len(found)} total leads")
-        except Exception as exc:
-            print(f"Supply-chain search {provider} {symbol} unavailable: {clean(exc)[:120]}")
+    for provider, endpoint, mode in providers:
+        provider_count = 0
+        for query in queries:
+            try:
+                params = {"q": query}
+                if provider == "bing_rss": params["format"] = "rss"
+                response = session.get(endpoint, params=params, timeout=5,
+                    headers={"Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"})
+                response.raise_for_status()
+                if mode == "html":
+                    soup = BeautifulSoup(response.content, "html.parser")
+                    for link in soup.select("a.result__a"):
+                        before = len(found); add_result(link.get("href", ""), link.get_text(" ", strip=True))
+                        provider_count += int(len(found) > before)
+                else:
+                    root = ET.fromstring(response.content)
+                    local_name = lambda tag: tag.rsplit("}", 1)[-1].lower()
+                    for item in root.iter():
+                        if local_name(item.tag) not in {"item", "entry"}: continue
+                        title = next((node for node in item if local_name(node.tag) == "title"), None)
+                        link = next((node for node in item if local_name(node.tag) == "link"), None)
+                        href = ((link.text or "").strip() or link.attrib.get("href", "")) if link is not None else ""
+                        if href:
+                            before = len(found); add_result(href, "".join(title.itertext()).strip() if title is not None else "")
+                            provider_count += int(len(found) > before)
+            except Exception as exc:
+                print(f"Supply-chain search {provider} unavailable for {symbol}: {clean(exc)[:100]}")
+        print(f"Supply-chain search {provider} {symbol}: {provider_count} unique leads")
 
     # Prefer direct PDFs and official issuer/exchange/regulator hosts.
     official_markers = (
@@ -366,6 +374,14 @@ def extract_pdf(symbol, company_name, doc, session):
         raw = response.raw.read(MAX_PDF_BYTES + 1, decode_content=True)
         if len(raw) > MAX_PDF_BYTES or not (raw.startswith(b"%PDF") or "pdf" in content_type):
             return records, evidence, "not a supported PDF or exceeds size limit"
+        # Retain the original disclosure with a stable URL-derived filename.
+        import hashlib
+        DOCUMENT_DIR.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha256(doc["url"].encode("utf-8")).hexdigest()[:20]
+        safe_symbol = re.sub(r"[^A-Z0-9_-]+", "_", symbol.upper())
+        document_path = DOCUMENT_DIR / f"{safe_symbol}_{digest}.pdf"
+        if not document_path.exists():
+            document_path.write_bytes(raw)
         if fitz is None:
             return records, evidence, "PyMuPDF unavailable"
         pdf = fitz.open(stream=raw, filetype="pdf")
