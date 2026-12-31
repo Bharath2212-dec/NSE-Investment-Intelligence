@@ -10,7 +10,7 @@ permissions:
 jobs:
   supply-chain-engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Download repository source
         run: |
@@ -30,7 +30,9 @@ jobs:
       - name: Restore supply-chain disclosure discovery cache
         uses: actions/cache@v4
         with:
-          path: data/supply_chain/cache
+          path: |
+            data/supply_chain/cache
+            data/supply_chain/documents
           key: ${{ runner.os }}-supply-chain-discovery-${{ github.run_id }}
           restore-keys: |
             ${{ runner.os }}-supply-chain-discovery-
@@ -45,10 +47,12 @@ jobs:
           path: output/
 
       - name: Discover company reports and extract supply-chain evidence
-        timeout-minutes: 9
+        timeout-minutes: 14
         env:
           NSE_DATA_PERMISSION: ${{ secrets.NSE_DATA_PERMISSION }}
-          SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS: "360"
+          SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS: "720"
+          SUPPLY_CHAIN_REFRESH_LIMIT: "80"
+          SUPPLY_CHAIN_MAX_PDFS_PER_COMPANY: "5"
         run: python src/discover_supply_chain.py --output-dir output
 
       - name: Build company supply-chain intelligence
@@ -90,6 +94,7 @@ jobs:
             output/business_dna_graph.json
             output/annual_report_documents.json
             output/supply_chain_discovery_summary.json
+            data/supply_chain/documents/
             output/dataset_quality_report.json
             output/dataset_quality_report_supply-chain.json
           if-no-files-found: error
