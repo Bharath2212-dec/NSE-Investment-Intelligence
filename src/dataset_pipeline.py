@@ -46,7 +46,7 @@ CONTRACTS = {
                      "annual_report_financials.json", "fo_put_call_parity.json",
                      "fo_put_call_parity.csv", "fo_put_call_parity_status.json",
                      "corporate_intelligence_events.csv", "supply_chain_data.json",
-                     "external_data_sources.json", "external_data_sources_status.json", "tejhq_eod_validation.csv"],
+                     "external_data_sources.json", "external_data_sources_status.json", "tej_validation.json"],
     },
     "supply-chain": {
         "required": {
