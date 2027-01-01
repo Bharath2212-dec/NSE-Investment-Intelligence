@@ -62,6 +62,8 @@ jobs:
         run: |
           set -euo pipefail
           python -m py_compile src/discover_supply_chain.py src/build_supply_chain.py
+          python -m pip install pytest
+          python -m pytest tests/test_supply_chain_extraction.py -q
           python - <<'PY'
           import json
           from pathlib import Path
