@@ -24,6 +24,9 @@ on:
       - "src/build_fundamentals.py"
       - "tests/test_fundamentals_calculations.py"
       - "app/**"
+      - "annual_reports.html"
+      - "annual_reports.css"
+      - "annual_reports.js"
       - "src/build_investment_catalogues.py"
       - "src/build_nse_financials.py"
       - "src/import_annual_report_dataset.py"
@@ -110,6 +113,7 @@ jobs:
       - name: Validate investment app and public data adapters
         run: |
           node --check app/app.js
+          node --check annual_reports.js
           python tests/test_investment_app.py
           python -m py_compile src/build_investment_catalogues.py
           python tests/test_investment_catalogues.py
