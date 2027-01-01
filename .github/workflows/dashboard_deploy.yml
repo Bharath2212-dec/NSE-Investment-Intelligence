@@ -47,6 +47,13 @@ jobs:
           name: nse-supply-chain-engine
           path: output/
 
+      - name: Build company-isolated storage and analysis module pipes
+        run: |
+          python -m py_compile src/build_company_store.py
+          python src/build_company_store.py --output-dir output
+          test -s output/company_store/index.json
+          test -s output/company_store_status.json
+
       - name: Build unified online terminal
         run: python src/build_terminal.py
 
@@ -67,10 +74,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p public-site
-          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json terminal_global.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json business_dna_graph.json company_data_coverage.json company_data_coverage.csv investment_catalogue.json model_health_report.json integration_status.json ai_investment_intelligence.json ai_intelligence.html; do
+          for file in index.html terminal_universe.json terminal_derivatives.json terminal_research.json terminal_global.json quant_dashboard_data.json quant_history.json supply_chain.html supply_chain_data.json business_dna_graph.json investment_catalogue.json model_health_report.json integration_status.json ai_investment_intelligence.json ai_intelligence.html; do
             test -s "output/$file"
             cp "output/$file" public-site/
           done
+          test -s output/company_store/index.json
+          mkdir -p public-site/company_store
+          cp -R output/company_store/. public-site/company_store/
+          test -s public-site/company_store/index.json
           mkdir -p public-site/app
           for file in index.html app.css app.js; do test -s "app/$file"; cp "app/$file" public-site/app/; done
           echo "Groww-style investment app staged at /app/"
