@@ -8,10 +8,10 @@ A free, read-only OpenBB extension that exposes the existing NSE NEXUS datasets 
 |---|---|---|
 | `obb.nse.health()` | `GET /api/v1/nse/health` | Data availability and as-of date |
 | `obb.nse.futures(...)` | `GET /api/v1/nse/futures` | NSE stock/index futures, expiry, price and OI positioning |
-| `obb.nse.futures_summary()` | `GET /api/v1/nse/futures/summary` | Long/short build-up counts by contract class |
-| `obb.nse.options_open_interest(...)` | `GET /api/v1/nse/options/open-interest` | Option OI by strike and expiry |
-| `obb.nse.market_universe(...)` | `GET /api/v1/nse/market/universe` | NSE equity, ETF and futures instrument catalogue |
-| `obb.nse.company_research(symbol)` | `GET /api/v1/nse/research/company/{symbol}` | Published fundamentals record |
+| `obb.nse.futures.summary()` | `GET /api/v1/nse/futures/summary` | Long/short build-up counts by contract class |
+| `obb.nse.options.open_interest(...)` | `GET /api/v1/nse/options/open-interest` | Option OI by strike and expiry |
+| `obb.nse.market.universe(...)` | `GET /api/v1/nse/market/universe` | NSE equity, ETF and futures instrument catalogue |
+| `obb.nse.research.company(symbol)` | `GET /api/v1/nse/research/company/{symbol}` | Published fundamentals record |
 
 The router reads the public Pages JSON payloads by default. For a local generated snapshot, set `NSE_DATA_DIR` to the folder containing the terminal JSON files. Set `NSE_TERMINAL_BASE_URL` only if the Pages location changes.
 
@@ -50,7 +50,7 @@ from openbb import obb
 print(obb.nse.health().results)
 futures = obb.nse.futures(symbol="RELIANCE", limit=50)
 print(futures.to_dataframe())
-print(obb.nse.futures_summary().results)
+print(obb.nse.futures.summary().results)
 ```
 
 ## Data and safety boundaries
