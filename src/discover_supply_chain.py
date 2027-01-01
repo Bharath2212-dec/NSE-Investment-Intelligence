@@ -439,7 +439,12 @@ def extract_pdf(symbol, company_name, doc, session):
                 })
             # Only propose names from tables whose page context and column headers identify a relationship.
             try:
-                finder = page.find_tables(use_layout=False)
+                try:
+                    # PyMuPDF 2.x supports disabling its optional layout model.
+                    finder = page.find_tables(use_layout=False)
+                except TypeError:
+                    # PyMuPDF 1.x has no layout model or use_layout argument.
+                    finder = page.find_tables()
                 tables = finder.tables if finder else []
             except Exception:
                 tables = []
