@@ -13,7 +13,7 @@ renderStocks();renderCards();fundCards(funds,"#fund-grid");fundCards(etfs,"#etf-
 $("#stock-filter").addEventListener("change",e=>renderStocks(e.target.value==="all"?marketStocks:marketStocks.filter(x=>x.group===e.target.value)));
 $("#dismiss-notice").onclick=()=>$(".notice").remove();$("#add-holding").onclick=()=>{go("portfolio");const status=document.querySelector("#page-portfolio .footnote");if(status)status.textContent="Sample portfolio insertion is disabled. Only add your own verified transactions.";};
 function search(q){let rows=marketStocks.filter(x=>(x.name+" "+x.symbol).toLowerCase().includes(q.toLowerCase()));$("#search-results").innerHTML=rows.map(x=>'<button data-pick="'+x.symbol+'"><span><b>'+x.name+'</b><br><small>'+x.symbol+' · NSE</small></span><span>'+x.price+'</span></button>').join("")||'<div style="padding:12px;font-size:11px;color:#87948c">No matching NSE instrument in the currently loaded catalogue.</div>';$("#search-results").classList.remove("hidden");}
-$("#global-search").addEventListener("input",e=>{if(e.target.value.trim())search(e.target.value.trim());else $("#search-results").classList.add("hidden")});$("#search-results").addEventListener("click",e=>{let b=e.target.closest("[data-pick]");if(b){go("research");$("#research-company").value=b.dataset.pick;$("#research-result").textContent="Selected "+b.dataset.pick+". Awaiting verified company fundamentals and quant payload.";$("#search-results").classList.add("hidden");}});
+$("#global-search").addEventListener("input",e=>{if(e.target.value.trim())search(e.target.value.trim());else $("#search-results").classList.add("hidden")});$("#search-results").addEventListener("click",e=>{let b=e.target.closest("[data-pick]");if(b){go("research");$("#research-company").value=b.dataset.pick;showCompanyCoverage(b.dataset.pick);$("#search-results").classList.add("hidden");}});
 document.addEventListener("click",e=>{if(!e.target.closest(".search-wrap"))$("#search-results").classList.add("hidden")});
 $("#research-run").onclick=()=>{let q=$("#research-company").value.trim();$("#research-result").textContent=q?"Company selected: "+q+". The research interface is ready; verified filing data, valuation calculations and quant-engine outputs will populate after backend integration. No figures are fabricated.":"Enter a company name or NSE symbol.";};
 $("#ask-assistant").onclick=()=>{$("#assistant-response").textContent=$("#assistant-question").value.trim()?"AI model is not connected yet. Connect a free/local model or approved provider to answer: "+$("#assistant-question").value.trim():"Type a question first.";};$$(".prompt-chips button").forEach(b=>b.onclick=()=>{$("#assistant-question").value=b.textContent;$("#assistant-question").focus()});
@@ -24,6 +24,7 @@ document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLower
 const formatINR = value => value==null || value==="" || !Number.isFinite(Number(value)) ? "—" : "₹"+Number(value).toLocaleString("en-IN",{maximumFractionDigits:2});
 const safeText = value => String(value==null?"":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 let companyDirectory=[];
+let companyDirectoryPromise=Promise.resolve(false);
 let selectedCompanySymbol="";
 let companyLoadSequence=0;
 function companyTabs(active){return '<div class="company-module-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:14px 0">'+[
@@ -73,6 +74,7 @@ async function showCompanyModule(key){
 }
 async function showCompanyCoverage(query){
  const el=$("#research-result");if(!el)return;
+ if(!companyDirectory.length)await companyDirectoryPromise;
  const q=String(query||"").trim().toUpperCase();
  const row=companyDirectory.find(x=>String(x.symbol||"").toUpperCase()===q)||companyDirectory.find(x=>String(x.company_name||"").toUpperCase().includes(q));
  if(!row){el.textContent="No exact NSE issuer match for "+query+". Try the exchange symbol or a longer company name.";return;}
@@ -100,7 +102,7 @@ fetch("../investment_catalogue.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw
  const fundHeading=document.querySelector("#page-funds .section-heading p");
  if(fundHeading)fundHeading.textContent="AMFI NAV source: "+amfiStatus+" · "+(status.amfi?.records||0)+" schemes";
 }).catch(err=>{console.warn("Investment catalogue unavailable:",err);});
-fetch("../company_store/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("company index HTTP "+r.status);return r.json()}).then(data=>{companyDirectory=data.companies||[];}).catch(err=>console.warn("Company directory unavailable:",err));
+companyDirectoryPromise=fetch("../company_store/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("company index HTTP "+r.status);return r.json()}).then(data=>{companyDirectory=data.companies||[];return true;}).catch(err=>{console.warn("Company directory unavailable:",err);return false;});
 $("#research-run").onclick=()=>{const q=$("#research-company").value.trim();if(!q){$("#research-result").textContent="Enter a company name or NSE symbol.";return;}if(companyDirectory.length)showCompanyCoverage(q);else $("#research-result").textContent="Company directory is not available in this deployment yet.";};
 
 
