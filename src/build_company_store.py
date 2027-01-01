@@ -16,7 +16,7 @@ from typing import Any
 import pandas as pd
 
 MODULES = ("profile", "market_data", "fundamentals", "quant", "supply_chain",
-           "derivatives", "corporate_events", "annual_reports", "online_research", "news")
+           "derivatives", "corporate_events", "annual_reports", "online_research", "head_trader", "news")
 
 def read_json(path: Path, default: Any):
     try:
@@ -103,6 +103,9 @@ def build(output_dir="output"):
     report_payload = read_json(out / "annual_report_documents.json", [])
     online_payload = read_json(out / "company_online_research.json", {})
     online_by_symbol = online_payload.get("companies", {}) if isinstance(online_payload, dict) else {}
+    head_trader_payload = read_json(out / "head_trader.json", {})
+    head_trader_rows = head_trader_payload.get("company_briefs", []) if isinstance(head_trader_payload, dict) else []
+    head_trader_by_symbol = by_symbol(head_trader_rows)
     report_rows = report_payload if isinstance(report_payload, list) else report_payload.get("documents", []) if isinstance(report_payload, dict) else []
 
     csv_modules = {
@@ -200,6 +203,11 @@ def build(output_dir="output"):
                 "documents": online_by_symbol.get(symbol, {}).get("documents", []),
                 "financial_evidence": online_by_symbol.get(symbol, {}).get("financial_evidence", []),
                 "policy": "Online discoveries are source leads. Financial line candidates are not reported facts until period, basis, units and page are validated.",
+            },
+            "head_trader": {
+                "status": "AVAILABLE" if symbol in head_trader_by_symbol else "NOT_ASSESSED",
+                "research": head_trader_by_symbol.get(symbol, {}),
+                "coordinator": "Deterministic Head Trader research summary; cannot override independent risk gate or place orders.",
             },
             "news": {"status": "NOT_CONNECTED", "items": [],
                      "note": "A source-backed company news feed is not yet published for this issuer."},
