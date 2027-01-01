@@ -38,7 +38,7 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; NSEInvestmentIntelligence/1.0; public-company-research)",
     "Accept": "text/html,application/pdf,application/rss+xml,application/xml,*/*",
 }
-VERSION = 1
+VERSION = 2
 MAX_REFRESH = max(20, int(os.environ.get("COMPANY_RESEARCH_REFRESH_LIMIT", "300")))
 MAX_SECONDS = max(120, int(os.environ.get("COMPANY_RESEARCH_BUDGET_SECONDS", "900")))
 MAX_DOCS = max(2, int(os.environ.get("COMPANY_RESEARCH_MAX_DOCS", "6")))
@@ -155,14 +155,28 @@ def search_issuer(session, company):
             if any(x in host for x in ("duckduckgo.", "bing.com", "google.", "facebook.", "linkedin.")):
                 continue
             marker = (href + " " + title).lower()
-            if not any(x in marker for x in ("annual", "investor", "financial", "result", "report", "brsr", "sustainability", ".pdf", "quarter")):
+            if not any(x in marker for x in ("annual", "investor", "financial", "result", "report", "brsr", "sustainability", ".pdf", "quarter", "integrated filing")):
+                continue
+            # Require issuer identity in the result itself; query context alone
+            # is not enough because search providers can return unrelated pages.
+            identity_text = re.sub(r"[^a-z0-9]+", " ", (title + " " + href + " " + host).lower())
+            name_tokens = [t for t in re.findall(r"[a-z0-9]{3,}", name.lower())
+                           if t not in {"limited", "ltd", "india", "company", "corporation", "services"}]
+            matched_tokens = sum(1 for token in set(name_tokens)
+                                 if re.search(r"\\b" + re.escape(token) + r"\\b", identity_text))
+            symbol_match = bool(re.search(r"(?<![A-Z0-9])" + re.escape(symbol) + r"(?![A-Z0-9])",
+                                           (title + " " + href).upper()))
+            official_exchange = any(x in host for x in ("nseindia.com", "bseindia.com", "sebi.gov.in"))
+            issuer_identity = symbol_match or matched_tokens >= min(2, max(1, len(set(name_tokens))))
+            if not issuer_identity:
                 continue
             found.append({"url": href, "title": clean(title) or name, "host": host,
-                          "search_provider": provider, "query": query})
+                          "search_provider": provider, "query": query,
+                          "issuer_identity_match": "symbol" if symbol_match else "company_name"})
         return found
     found = []
     with ThreadPoolExecutor(max_workers=12) as pool:
-        futures = [pool.submit(one, p, e, m, q) for p, e, m in providers for q in queries]
+        futures = [pool.submit(one, p, e, m, q) for p, e, m, q in providers for q in queries]
         for future in as_completed(futures):
             try:
                 found.extend(future.result())
@@ -170,10 +184,10 @@ def search_issuer(session, company):
                 pass
     def rank(item):
         host = item["host"]
-        official = any(x in host for x in (".nseindia.com", ".bseindia.com", ".sebi.gov.in"))
-        company_match = any(token in host for token in re.findall(r"[a-z0-9]{4,}", name.lower())[:3])
+        official = any(x in host for x in ("nseindia.com", "bseindia.com", "sebi.gov.in"))
         pdf = urlparse(item["url"]).path.lower().endswith(".pdf")
-        return (0 if official else 1 if company_match else 2, 0 if pdf else 1)
+        issuer_host = any(token in host for token in re.findall(r"[a-z0-9]{4,}", name.lower())[:3])
+        return (0 if official else 1 if issuer_host else 2, 0 if pdf else 1)
     unique = {}
     for item in sorted(found, key=rank):
         unique.setdefault(item["url"], item)
