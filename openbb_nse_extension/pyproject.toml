@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openbb-nse-nexus"
+version = "0.1.0"
+description = "Read-only OpenBB extension for NSE NEXUS public market research data"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "openbb-core>=2.0.0",
+  "requests>=2.31.0",
+]
+
+[project.entry-points."openbb_core_extension"]
+nse = "openbb_nse.app:router"
+
+[tool.hatch.build.targets.wheel]
+packages = ["openbb_nse"]
