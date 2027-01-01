@@ -480,7 +480,7 @@ function runTerminalCommand(input){
   if(!x){document.getElementById("globalSearch").setCustomValidity("No matching NSE quantitative record. Check the exact NSE symbol.");document.getElementById("globalSearch").reportValidity();return true;}
   document.getElementById("globalSearch").setCustomValidity("");selectedCompany=x;drawCompany(x);
   if(focus==="GP"||focus==="CHART"||focus==="HP"||focus==="HIST"){
-   openTab("technical");var sel=document.getElementById("techsymbol");if(sel){sel.value=x.symbol;drawTech();}
+   openTab("technical");var sel=document.getElementById("techsymbol");if(sel){if(!Array.from(sel.options).some(function(o){return o.value===x.symbol})){var opt=document.createElement("option");opt.value=x.symbol;opt.textContent=x.symbol;sel.appendChild(opt);}sel.value=x.symbol;drawTech();}
   }else{openTab("company");setTimeout(function(){var target=document.getElementById(focus==="CF"?"annualReportHistory":focus==="VAL"?"valuationHierarchy":"company");if(target)target.scrollIntoView({behavior:"smooth",block:"start"});},80);}
   return true;
  }
