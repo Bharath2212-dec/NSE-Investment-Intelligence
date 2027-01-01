@@ -16,7 +16,7 @@ from typing import Any
 import pandas as pd
 
 MODULES = ("profile", "market_data", "fundamentals", "quant", "supply_chain",
-           "derivatives", "corporate_events", "annual_reports", "news")
+           "derivatives", "corporate_events", "annual_reports", "online_research", "news")
 
 def read_json(path: Path, default: Any):
     try:
@@ -101,6 +101,8 @@ def build(output_dir="output"):
     stock_by_symbol = by_symbol(investment.get("stocks", []) if isinstance(investment, dict) else [])
     supply = read_json(out / "supply_chain_data.json", {})
     report_payload = read_json(out / "annual_report_documents.json", [])
+    online_payload = read_json(out / "company_online_research.json", {})
+    online_by_symbol = online_payload.get("companies", {}) if isinstance(online_payload, dict) else {}
     report_rows = report_payload if isinstance(report_payload, list) else report_payload.get("documents", []) if isinstance(report_payload, dict) else []
 
     csv_modules = {
@@ -189,6 +191,16 @@ def build(output_dir="output"):
                 "status": "AVAILABLE" if any(safe_symbol(x.get("company_symbol") or x.get("symbol")) == symbol for x in report_rows) else "NOT_INDEXED",
                 "documents": [x for x in report_rows if safe_symbol(x.get("company_symbol") or x.get("symbol")) == symbol],
             },
+            "online_research": {
+                "status": ("AVAILABLE" if online_by_symbol.get(symbol, {}).get("documents") else
+                           online_by_symbol.get(symbol, {}).get("search_status", "NOT_SEARCHED")),
+                "search_status": online_by_symbol.get(symbol, {}).get("search_status", "NOT_SEARCHED"),
+                "checked_at": online_by_symbol.get(symbol, {}).get("checked_at"),
+                "missing_fields_at_search": online_by_symbol.get(symbol, {}).get("company", {}).get("missing_fields", []),
+                "documents": online_by_symbol.get(symbol, {}).get("documents", []),
+                "financial_evidence": online_by_symbol.get(symbol, {}).get("financial_evidence", []),
+                "policy": "Online discoveries are source leads. Financial line candidates are not reported facts until period, basis, units and page are validated.",
+            },
             "news": {"status": "NOT_CONNECTED", "items": [],
                      "note": "A source-backed company news feed is not yet published for this issuer."},
         }
@@ -201,7 +213,7 @@ def build(output_dir="output"):
         write_json(company_dir / "manifest.json", manifest)
         for key, value in module_payloads.items():
             write_json(company_dir / "modules" / f"{key}.json", value)
-            if value["status"] not in {"NOT_AVAILABLE", "NO_COMPANY_RECORDS", "NOT_INDEXED", "NOT_CONNECTED", "NO_HISTORY"}:
+            if value["status"] not in {"NOT_AVAILABLE", "NO_COMPANY_RECORDS", "NOT_INDEXED", "NOT_CONNECTED", "NO_HISTORY", "NO_PUBLIC_RESULTS_FOUND", "NOT_SEARCHED"}:
                 module_counts[key] += 1
         directory.append({
             "symbol": symbol, "company_name": name,
