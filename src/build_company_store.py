@@ -165,6 +165,19 @@ def build(output_dir="output"):
         "companies": directory,
     }
     write_json(root / "index.json", index)
+    # Split the initial app catalogue from heavier fund and filing records.
+    write_json(out / "investment_catalogue_index.json", {
+        "generated_utc": investment.get("generated_utc"),
+        "stocks": investment.get("stocks", []),
+        "sources": {"stock_data": investment.get("sources", {}).get("stock_data", {})},
+    })
+    write_json(out / "investment_catalogue_products.json", {
+        "generated_utc": investment.get("generated_utc"),
+        "mutual_funds": investment.get("mutual_funds", []),
+        "nse_filings": investment.get("nse_filings", []),
+        "sources": {"amfi": investment.get("sources", {}).get("amfi", {}),
+                    "nse_filings": investment.get("sources", {}).get("nse_filings", {})},
+    })
     summary = {"companies": len(directory), "module_counts": module_counts,
                "store_bytes": sum(p.stat().st_size for p in root.rglob("*.json")),
                "modules_per_company": list(MODULES)}
