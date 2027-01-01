@@ -32,3 +32,24 @@ def test_narrative_extractor_handles_our_and_its_prefixes():
     )
     assert ("supplier", "Acme Components", "Our key suppliers include Acme Components and Bharat Metals") in supplier
     assert any(kind == "customer" and name == "Alpha Retail" for kind, name, _ in customer)
+
+def test_public_search_queries_are_dispatched_concurrently(monkeypatch):
+    calls = []
+
+    class Response:
+        content = b"<rss></rss>"
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs.get("params", {}).get("q")))
+        return Response()
+
+    monkeypatch.setattr(MODULE.requests, "get", fake_get)
+    MODULE.search_documents(None, "TESTCO", "Test Company Limited")
+    assert len(calls) == 12
+    assert {url for url, _ in calls} == {
+        "https://html.duckduckgo.com/html/",
+        "https://www.bing.com/search",
+    }
