@@ -29,7 +29,7 @@ def read_csv(path, columns):
         path.parent.mkdir(parents=True, exist_ok=True)
         pd.DataFrame(columns=columns).to_csv(path,index=False)
     try:
-        frame = pd.read_csv(path).fillna("")
+        frame = pd.read_csv(path, dtype=str).fillna("")
         # Older CSVs may predate newer provenance fields; add them without
         # discarding any existing columns or rows.
         for column in columns:
@@ -110,7 +110,7 @@ def build(output_dir):
     universe_path=out/"market_universe.csv"
     listed_companies=0
     if universe_path.exists():
-        universe=pd.read_csv(universe_path,low_memory=False).fillna("")
+        universe=pd.read_csv(universe_path,low_memory=False,dtype=str).fillna("")
         required={"symbol","instrument_type","asset_class","series"}
         if required.issubset(universe.columns):
             eligible=universe[
