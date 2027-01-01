@@ -8,7 +8,7 @@ function renderCards(){ if(!marketStocks.length){$("#market-movers").innerHTML='
 function fundCards(rows,el){if(!rows.length){$(el).innerHTML='<div class="empty-state">No verified product records are loaded for this category.</div>';return;}$(el).innerHTML=rows.map(x=>'<div class="fund-card"><div class="fund-card-head"><span class="stock-logo">'+x.logo+'</span><div><h3>'+x.name+'</h3><small>'+x.type+'</small></div></div><div class="fund-stats"><div><small>Illustrative 3Y CAGR</small><b class="positive">'+x.return+'</b></div><div><small>Sample NAV</small><b>'+x.nav+'</b></div><div><small>Risk label</small><b>'+x.risk+'</b></div><div><small>Data status</small><b>Demo only</b></div></div><button class="outline-btn full" disabled>Details coming soon</button></div>').join("");}
 function renderHoldings(){ if(!holdings.length){$("#holdings-table").innerHTML='<tr><td colspan="5">Your portfolio is empty. Add holdings only after entering your own verified transactions.</td></tr>';return;} $("#holdings-table").innerHTML=holdings.map(x=>'<tr><td><div class="company-cell"><span class="stock-logo">'+x.symbol[0]+'</span><div><b>'+x.name+'</b><small>'+x.symbol+'</small></div></div></td><td>'+x.qty+'</td><td>'+x.avg+'</td><td>'+x.last+'</td><td class="'+(x.gain.startsWith("+")?'change-up':'change-down')+'">'+x.gain+'</td></tr>').join("");}
 function go(page){$$(".page").forEach(x=>x.classList.remove("active"));$("#page-"+page)?.classList.add("active");$$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));const titles={overview:["YOUR MONEY, IN FOCUS","Good evening, investor ✦","A clearer view of the markets and your investments."],stocks:["DISCOVER","Explore stocks","Find companies listed on Indian exchanges."],funds:["INVESTMENT PRODUCTS","Mutual funds","Compare fund categories and understand risk."],etfs:["INVESTMENT PRODUCTS","ETFs, gold & silver","Track exchange-traded funds and commodity-linked instruments."],portfolio:["YOUR MONEY","My portfolio","A single view of your investments and performance."],research:["INTELLIGENCE","Research lab","Company fundamentals and quantitative research."],derivatives:["ADVANCED MARKETS","F&O studio","Explore derivatives data and strategy analytics."],assistant:["INVEST AI","Your research companion","Understand markets and companies with an AI assistant."],connectors:["PLATFORM STATUS","Integration centre","See which modules are deployed and which data connectors still need to be connected."]};let t=titles[page]||titles.overview;$("#eyebrow").textContent=t[0];$("#page-title").textContent=t[1];$("#page-subtitle").textContent=t[2];window.scrollTo({top:0,behavior:"smooth"});}
-$("#navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)go(b.dataset.page)});document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go);const stock=e.target.closest("[data-symbol]");if(stock){go("research");$("#research-company").value=stock.dataset.symbol;$("#research-result").textContent="Selected "+stock.dataset.symbol+". Live company payload connection is the next integration step.";}});
+$("#navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)go(b.dataset.page)});document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go);const stock=e.target.closest("[data-symbol]");if(stock){go("research");$("#research-company").value=stock.dataset.symbol;showCompanyCoverage(stock.dataset.symbol);}});
 renderStocks();renderCards();fundCards(funds,"#fund-grid");fundCards(etfs,"#etf-grid");renderHoldings();
 $("#stock-filter").addEventListener("change",e=>renderStocks(e.target.value==="all"?marketStocks:marketStocks.filter(x=>x.group===e.target.value)));
 $("#dismiss-notice").onclick=()=>$(".notice").remove();$("#add-holding").onclick=()=>{go("portfolio");const status=document.querySelector("#page-portfolio .footnote");if(status)status.textContent="Sample portfolio insertion is disabled. Only add your own verified transactions.";};
@@ -23,31 +23,66 @@ document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLower
 /* Live-source catalogue bridge. All displayed market prices are NSE EOD, never tick-by-tick. */
 const formatINR = value => value==null || value==="" || !Number.isFinite(Number(value)) ? "—" : "₹"+Number(value).toLocaleString("en-IN",{maximumFractionDigits:2});
 const safeText = value => String(value==null?"":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-let coverageRows=[];
-function renderAMFIFunds(rows){
- const el=$("#fund-grid"); if(!el||!rows.length)return;
- const list=rows.slice(0,60);
- el.innerHTML=list.map(x=>'<div class="fund-card"><div class="fund-card-head"><span class="stock-logo">MF</span><div><h3>'+safeText(x.scheme_name)+'</h3><small>'+safeText(x.fund_house||"AMFI scheme")+'</small></div></div><div class="fund-stats"><div><small>Latest published NAV</small><b>'+(x.nav==null?"—":formatINR(x.nav))+'</b></div><div><small>NAV date</small><b>'+safeText(x.nav_date||"—")+'</b></div><div><small>Scheme code</small><b>'+safeText(x.scheme_code)+'</b></div><div><small>Source</small><b>AMFI</b></div></div><a class="text-btn" href="https://www.amfiindia.com/net-asset-value/nav-download" target="_blank" rel="noopener">Verify on AMFI ↗</a></div>').join("");
- const p=document.createElement("p");p.className="footnote";p.textContent="Official AMFI published NAV catalogue · "+rows.length.toLocaleString("en-IN")+" schemes. NAV is not a return figure, live executable price or recommendation.";
- const old=el.nextElementSibling;if(old&&old.classList.contains("footnote"))old.remove();el.after(p);
+let companyDirectory=[];
+let selectedCompanySymbol="";
+let companyLoadSequence=0;
+function companyTabs(active){return '<div class="company-module-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:14px 0">'+[
+ ["fundamentals","Fundamentals"],["quant","Quant"],["supply_chain","Supply chain"],["derivatives","F&O"],["annual_reports","Reports"],["news","News"]
+].map(([key,label])=>'<button type="button" data-company-module="'+key+'" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:'+(active===key?'var(--panel)':'transparent')+';color:var(--ink);font-size:10px">'+label+'</button>').join("")+'</div>';}
+function renderFundamentalsModule(payload){
+ const row=payload.coverage||{},facts=Object.values(row.financial_facts||{}),available=facts.filter(x=>x.status==="AVAILABLE"),multiples=Object.entries(row.valuation||{});
+ return '<div class="panel-head"><div><h3>'+safeText(row.company_name||selectedCompanySymbol)+' ('+safeText(row.symbol||selectedCompanySymbol)+')</h3><p class="muted">Filing-backed financial coverage · '+safeText(row.company_financial_status||payload.status)+'</p></div><span class="pill">'+safeText(row.financial_coverage_pct??0)+'% facts</span></div><div class="research-metrics"><div class="panel"><small>FINANCIAL INPUTS</small><b>'+available.length+'/'+facts.length+'</b><span>Reported values available</span></div><div class="panel"><small>VALUATION MULTIPLES</small><b>'+multiples.filter(([,v])=>v.value!=null).length+'/'+multiples.length+'</b><span>Calculable with verified inputs</span></div><div class="panel"><small>MARKET PRICE</small><b>'+formatINR(row.market_price)+'</b><span>'+safeText(row.price_status||"—")+'</span></div><div class="panel"><small>FILING DATE</small><b>'+safeText(row.last_filed_date||"—")+'</b><span>Source date, if supplied</span></div></div><h3>Financial statement input coverage</h3><div class="table-wrap"><table><thead><tr><th>INPUT</th><th>VALUE</th><th>STATUS</th></tr></thead><tbody>'+facts.map(x=>'<tr><td>'+safeText(x.label)+'</td><td>'+(x.value==null?"—":safeText(x.value))+'</td><td>'+safeText(x.status)+'</td></tr>').join("")+'</tbody></table></div><h3>Valuation multiples</h3><div class="table-wrap"><table><thead><tr><th>MULTIPLE</th><th>VALUE</th><th>STATUS</th><th>MISSING INPUTS</th></tr></thead><tbody>'+multiples.map(([k,v])=>'<tr><td>'+safeText(k)+'</td><td>'+(v.value==null?"—":safeText(v.value)+"x")+'</td><td>'+safeText(v.status)+'</td><td>'+safeText((v.missing_inputs||[]).join(", "))+'</td></tr>').join("")+'</tbody></table></div><p class="footnote">Missing figures are not zero. Values remain linked to their source coverage record; ratios are not invented.</p>';
 }
-function renderNSEFilings(rows){
- let el=$("#research-filings");if(!el)return;
- if(!rows.length){el.textContent="NSE filing feed unavailable or returned no records in this run. Official filings remain accessible at nseindia.com.";return;}
- const pick=(x,keys)=>{for(const k of keys){if(x[k]!=null&&String(x[k]).trim())return x[k]}return "—"};
- el.innerHTML='<div class="panel-head"><div><h3>Recent NSE company filings</h3><p class="muted">Filing discovery only · open the exchange record to inspect source documents.</p></div><span class="pill">'+rows.length+' records</span></div><div class="table-wrap"><table><thead><tr><th>COMPANY / SYMBOL</th><th>PERIOD</th><th>FILING DATE</th><th>DOCUMENT</th></tr></thead><tbody>'+rows.slice(0,30).map(x=>{const name=pick(x,["companyName","company","symbol","sm_name"]);const period=pick(x,["period","periodEnded","period_ended","toDate"]);const date=pick(x,["broadcastDate","broadcast_date","an_dt","filedDate"]);const raw=pick(x,["xbrl","xbrlUrl","xbrl_url","attchmntFile","attachment"]);const url=String(raw).startsWith("http")?String(raw):"";return '<tr><td><b>'+safeText(name)+'</b></td><td>'+safeText(period)+'</td><td>'+safeText(date)+'</td><td>'+(url?'<a class="text-btn" href="'+safeText(url)+'" target="_blank" rel="noopener">Open filing ↗</a>':'NSE filing record')+'</td></tr>'}).join("")+'</tbody></table></div>';
+function renderGenericCompanyModule(key,payload){
+ const labels={quant:"Quantitative analysis",supply_chain:"Supply-chain evidence",derivatives:"Futures & options",annual_reports:"Annual reports",news:"Company news"};
+ const status=payload.status||"UNKNOWN";
+ const arrays=Object.entries(payload).filter(([,v])=>Array.isArray(v));
+ let body="";
+ if(key==="supply_chain"){
+  const rows=payload.relationships||[],cand=payload.unverified_candidates||[];
+  body='<p class="muted">'+rows.length+' verified relationships · '+cand.length+' unverified candidates. Candidate names are not confirmed counterparties.</p>';
+  const all=rows.map(x=>({...x,_state:"VERIFIED"})).concat(cand.map(x=>({...x,_state:"CANDIDATE"})));
+  body+='<div class="table-wrap"><table><thead><tr><th>STATUS</th><th>RELATIONSHIP</th><th>COUNTERPARTY</th><th>FY</th><th>PAGE</th><th>EVIDENCE</th></tr></thead><tbody>'+all.slice(0,100).map(x=>'<tr><td>'+safeText(x._state)+'</td><td>'+safeText(x.relationship_type)+'</td><td>'+safeText(x.counterparty)+'</td><td>'+safeText(x.fiscal_year)+'</td><td>'+safeText(x.source_page)+'</td><td>'+safeText(x.evidence_excerpt)+'</td></tr>').join("")+'</tbody></table></div>';
+ }else if(key==="derivatives"){
+  body='<div class="research-metrics">'+["futures","options","oi"].map(k=>'<div class="panel"><small>'+k.toUpperCase()+'</small><b>'+(payload[k]||[]).length+'</b><span>Company-matched rows</span></div>').join("")+'</div><p class="footnote">Derivative records are filtered to this issuer and retain their source date. Empty rows mean no matching published record.</p>';
+ }else if(key==="annual_reports"){
+  const rows=payload.documents||[];
+  body='<p class="muted">'+rows.length+' indexed source documents for '+safeText(selectedCompanySymbol)+'.</p><div class="table-wrap"><table><thead><tr><th>DOCUMENT</th><th>FY</th><th>TYPE</th><th>SOURCE</th></tr></thead><tbody>'+rows.slice(0,100).map(x=>'<tr><td>'+safeText(x.source_title||x.title)+'</td><td>'+safeText(x.fiscal_year)+'</td><td>'+safeText(x.document_type||x.source_type)+'</td><td>'+(String(x.source_url||x.url||"").startsWith("http")?'<a target="_blank" rel="noopener" href="'+safeText(x.source_url||x.url)+'">Open ↗</a>':"—")+'</td></tr>').join("")+'</tbody></table></div>';
+ }else if(key==="quant"){
+  const obj=payload.dashboard_metrics||payload.quantitative_metrics||{};
+  body='<p class="muted">Company-scoped quantitative dataset. The module remains separate from financial statements and can feed later strategy, risk and valuation analysis.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;font-size:10px">'+safeText(JSON.stringify(obj,null,2))+'</pre>';
+ }else if(key==="news"){
+  body='<p class="muted">'+safeText(payload.note||"No source-backed news feed is published for this company yet.")+'</p>';
+ }
+ if(!body&&arrays.length)body=arrays.map(([k,v])=>'<p>'+safeText(k)+': '+v.length+' records</p>').join("");
+ if(!body)body='<p class="muted">'+safeText(payload.note||"No company-specific records are published in this module.")+'</p>';
+ return '<div class="panel-head"><div><h3>'+safeText(labels[key]||key)+'</h3><p class="muted">Isolated company data module · '+safeText(selectedCompanySymbol)+'</p></div><span class="pill">'+safeText(status)+'</span></div>'+body;
 }
-function showCompanyCoverage(query){
+async function showCompanyModule(key){
+ const el=$("#research-result");if(!el||!selectedCompanySymbol)return;
+ if(!/^(fundamentals|quant|supply_chain|derivatives|annual_reports|news)$/.test(key))return;
+ const symbol=selectedCompanySymbol;
+ el.innerHTML=companyTabs(key)+'<div class="info-panel">Loading '+safeText(key.replaceAll("_"," "))+' only for '+safeText(symbol)+'…</div>';
+ try{
+  const response=await fetch("../company_store/companies/"+encodeURIComponent(symbol)+"/modules/"+key+".json",{cache:"no-store"});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const payload=await response.json();
+  if(symbol!==selectedCompanySymbol)return;
+  el.innerHTML=companyTabs(key)+ (key==="fundamentals"?renderFundamentalsModule(payload):renderGenericCompanyModule(key,payload));
+ }catch(error){if(symbol===selectedCompanySymbol)el.innerHTML=companyTabs(key)+'<div class="info-panel">This company module is not available in the current deployment: '+safeText(error.message)+'. Other company modules remain independent.</div>';}
+}
+async function showCompanyCoverage(query){
  const el=$("#research-result");if(!el)return;
  const q=String(query||"").trim().toUpperCase();
- const row=coverageRows.find(x=>String(x.symbol||"").toUpperCase()===q)||coverageRows.find(x=>String(x.company_name||"").toUpperCase().includes(q));
- if(!row){el.textContent="No exact company match in the financial coverage catalogue for "+query+". The NSE universe search remains available; no financial figures have been estimated.";return;}
- const facts=Object.values(row.financial_facts||{});
- const available=facts.filter(x=>x.status==="AVAILABLE");
- const missing=facts.filter(x=>x.status!=="AVAILABLE");
- const multiples=Object.entries(row.valuation||{});
- el.innerHTML='<div class="panel-head"><div><h3>'+safeText(row.company_name)+' ('+safeText(row.symbol)+')</h3><p class="muted">Financial filing coverage · '+safeText(row.company_financial_status)+'</p></div><span class="pill">'+safeText(row.financial_coverage_pct)+'% facts</span></div><div class="research-metrics"><div class="panel"><small>FINANCIAL INPUTS</small><b>'+available.length+'/'+facts.length+'</b><span>Reported values available</span></div><div class="panel"><small>VALUATION MULTIPLES</small><b>'+multiples.filter(([,v])=>v.value!=null).length+'/'+multiples.length+'</b><span>Calculable with verified inputs</span></div><div class="panel"><small>MARKET PRICE</small><b>'+formatINR(row.market_price)+'</b><span>'+safeText(row.price_status)+'</span></div><div class="panel"><small>FILING DATE</small><b>'+safeText(row.last_filed_date||"—")+'</b><span>Source date, if supplied</span></div></div><h3>Financial statement input coverage</h3><div class="table-wrap"><table><thead><tr><th>INPUT</th><th>VALUE</th><th>STATUS</th></tr></thead><tbody>'+facts.map(x=>'<tr><td>'+safeText(x.label)+'</td><td>'+(x.value==null?"—":safeText(x.value))+'</td><td>'+safeText(x.status)+'</td></tr>').join("")+'</tbody></table></div><h3>Valuation multiples</h3><div class="table-wrap"><table><thead><tr><th>MULTIPLE</th><th>VALUE</th><th>STATUS</th><th>MISSING INPUTS</th></tr></thead><tbody>'+multiples.map(([k,v])=>'<tr><td>'+safeText(k)+'</td><td>'+(v.value==null?"—":safeText(v.value)+"x")+'</td><td>'+safeText(v.status)+'</td><td>'+safeText((v.missing_inputs||[]).join(", "))+'</td></tr>').join("")+'</tbody></table></div><p class="footnote">Missing figures are not zero. This catalogue reports data coverage; the NSE filings list below links to original exchange disclosures.</p>';
+ const row=companyDirectory.find(x=>String(x.symbol||"").toUpperCase()===q)||companyDirectory.find(x=>String(x.company_name||"").toUpperCase().includes(q));
+ if(!row){el.textContent="No exact NSE issuer match for "+query+". Try the exchange symbol or a longer company name.";return;}
+ selectedCompanySymbol=row.symbol;
+ const seq=++companyLoadSequence;
+ el.innerHTML='<div class="panel-head"><div><h3>'+safeText(row.company_name)+' ('+safeText(row.symbol)+')</h3><p class="muted">Selected company · '+safeText(row.sector||"Sector unclassified")+' · company-isolated storage</p></div><span class="pill">SELECTED</span></div>'+companyTabs("fundamentals")+'<div class="info-panel">Loading only '+safeText(row.symbol)+' fundamentals…</div>';
+ await showCompanyModule("fundamentals");
+ if(seq!==companyLoadSequence)return;
 }
+$("#research-result").addEventListener("click",e=>{const b=e.target.closest("[data-company-module]");if(b)showCompanyModule(b.dataset.companyModule);});
 fetch("../investment_catalogue.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("catalogue HTTP "+r.status);return r.json()}).then(data=>{
  const live=(data.stocks||[]).filter(x=>x.symbol);
  if(live.length){
@@ -65,8 +100,8 @@ fetch("../investment_catalogue.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw
  const fundHeading=document.querySelector("#page-funds .section-heading p");
  if(fundHeading)fundHeading.textContent="AMFI NAV source: "+amfiStatus+" · "+(status.amfi?.records||0)+" schemes";
 }).catch(err=>{console.warn("Investment catalogue unavailable:",err);});
-fetch("../company_data_coverage.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("coverage HTTP "+r.status);return r.json()}).then(data=>{coverageRows=data.companies||[];}).catch(err=>console.warn("Company coverage unavailable:",err));
-$("#research-run").onclick=()=>{const q=$("#research-company").value.trim();if(!q){$("#research-result").textContent="Enter a company name or NSE symbol.";return;}if(coverageRows.length)showCompanyCoverage(q);else $("#research-result").textContent="Company coverage catalogue is not available in this deployment yet. No financial figures are estimated.";};
+fetch("../company_store/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("company index HTTP "+r.status);return r.json()}).then(data=>{companyDirectory=data.companies||[];}).catch(err=>console.warn("Company directory unavailable:",err));
+$("#research-run").onclick=()=>{const q=$("#research-company").value.trim();if(!q){$("#research-result").textContent="Enter a company name or NSE symbol.";return;}if(companyDirectory.length)showCompanyCoverage(q);else $("#research-result").textContent="Company directory is not available in this deployment yet.";};
 
 
 /* Integration Centre: build scaffolds are available; external sources remain independently gated. */
