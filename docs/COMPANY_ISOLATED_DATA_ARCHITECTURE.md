@@ -9,10 +9,12 @@ NSE market data, annual-report statements and the separate supply-chain engine f
 - `output/company_store/index.json`: compact NSE issuer directory for search and selection.
 - `output/company_store/companies/<SYMBOL>/manifest.json`: symbol-level module routing and readiness.
 - `output/company_store/companies/<SYMBOL>/modules/profile.json`
+- `output/company_store/companies/<SYMBOL>/modules/market_data.json` (compact per-symbol NSE EOD OHLCV history)
 - `output/company_store/companies/<SYMBOL>/modules/fundamentals.json`
 - `output/company_store/companies/<SYMBOL>/modules/quant.json`
 - `output/company_store/companies/<SYMBOL>/modules/supply_chain.json`
 - `output/company_store/companies/<SYMBOL>/modules/derivatives.json`
+- `output/company_store/companies/<SYMBOL>/modules/corporate_events.json`
 - `output/company_store/companies/<SYMBOL>/modules/annual_reports.json`
 - `output/company_store/companies/<SYMBOL>/modules/news.json`
 
@@ -20,7 +22,7 @@ The investment catalogue is also split: `investment_catalogue_index.json` contai
 
 ## Analysis pipes
 
-Each module is an independent input boundary for later analysis. A downstream engine can consume one symbol and one module without reading every company or every research module. Module outputs preserve their own status and source records. Verified supply-chain relationships and unverified extraction candidates remain in different arrays.
+Each module is an independent input boundary for later analysis. Market history is stored as columnar arrays in the selected company module (date, OHLC, volume, turnover and trades), so the dashboard does not download every company’s history when it opens. A downstream engine can consume one symbol and one module without reading every company or every research module. Module outputs preserve their own status and source records. Verified supply-chain relationships and unverified extraction candidates remain in different arrays.
 
 ## Performance intent
 
@@ -32,4 +34,4 @@ Each module is an independent input boundary for later analysis. A downstream en
 
 ## Data integrity
 
-Unavailable module data has explicit status values. Missing facts are not zero-filled. Unverified candidates are not displayed as confirmed suppliers or customers. Report links are not treated as extracted financial facts.
+Unavailable module data has explicit status values. Missing facts are not zero-filled. Unverified candidates are not displayed as confirmed suppliers or customers. Report links are not treated as extracted financial facts. Historical market data is labelled NSE EOD and never described as live; company events are included only when present in the source event dataset.

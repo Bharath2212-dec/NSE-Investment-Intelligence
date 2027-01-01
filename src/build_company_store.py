@@ -15,8 +15,8 @@ from typing import Any
 
 import pandas as pd
 
-MODULES = ("profile", "fundamentals", "quant", "supply_chain", "derivatives",
-           "annual_reports", "news")
+MODULES = ("profile", "market_data", "fundamentals", "quant", "supply_chain",
+           "derivatives", "corporate_events", "annual_reports", "news")
 
 def read_json(path: Path, default: Any):
     try:
@@ -31,6 +31,36 @@ def read_csv(path: Path) -> list[dict]:
         return pd.read_csv(path, dtype=str).fillna("").to_dict("records")
     except (OSError, ValueError, pd.errors.ParserError):
         return []
+
+def compact_market_history(path: Path) -> dict[str, dict]:
+    """Read NSE EOD rows in chunks and retain compact per-symbol OHLCV arrays."""
+    if not path.is_file():
+        return {}
+    wanted = ["trading_date", "symbol", "open", "high", "low", "close",
+              "volume", "turnover", "trades"]
+    try:
+        columns = pd.read_csv(path, nrows=0).columns.tolist()
+        usecols = [name for name in wanted if name in columns]
+        if not {"trading_date", "symbol", "close"}.issubset(usecols):
+            return {}
+        histories: dict[str, dict] = {}
+        for chunk in pd.read_csv(path, usecols=usecols, dtype=str, chunksize=200_000):
+            chunk = chunk.fillna("")
+            for symbol, group in chunk.groupby("symbol", sort=False):
+                symbol = safe_symbol(symbol)
+                if not symbol:
+                    continue
+                item = histories.setdefault(symbol, {key: [] for key in usecols if key != "symbol"})
+                for key in item:
+                    if key == "trading_date":
+                        item[key].extend(group[key].astype(str).tolist())
+                    else:
+                        values = pd.to_numeric(group[key], errors="coerce")
+                        item[key].extend([None if pd.isna(v) else float(v) for v in values])
+        return histories
+    except (OSError, ValueError, pd.errors.ParserError):
+        return {}
+
 
 def safe_symbol(value: Any) -> str:
     symbol = str(value or "").strip().upper()
@@ -82,6 +112,13 @@ def build(output_dir="output"):
         "quant_extra": read_csv(out / "quantitative_stock_metrics.csv"),
     }
     quant_extra = by_symbol(csv_modules["quant_extra"])
+    market_history = compact_market_history(out / "equities.csv")
+    corporate_events = read_csv(out / "corporate_intelligence_events.csv")
+    corporate_events_by_symbol: dict[str, list[dict]] = {}
+    for event in corporate_events:
+        event_symbol = safe_symbol(event.get("symbol") or event.get("company_symbol"))
+        if event_symbol:
+            corporate_events_by_symbol.setdefault(event_symbol, []).append(event)
     relationships = supply.get("relationships", []) if isinstance(supply, dict) else []
     candidates = supply.get("candidates", []) if isinstance(supply, dict) else []
     evidence = supply.get("evidence", []) if isinstance(supply, dict) else []
@@ -101,9 +138,23 @@ def build(output_dir="output"):
             "sector": row.get("sector"), "industry": row.get("industry"),
             "market_price": row.get("market_price"), "price_status": row.get("price_status"),
             "financial_status": row.get("company_financial_status"),
+            "market_snapshot": stock_by_symbol.get(symbol, {}),
         }
+        history = market_history.get(symbol, {})
+        history_rows = len(history.get("trading_date", []))
         module_payloads = {
             "profile": {"status": "AVAILABLE", "data": profile},
+            "market_data": {
+                "status": "AVAILABLE" if history_rows else "NO_HISTORY",
+                "source": "NSE historical equity Bhavcopy (EOD; not live)",
+                "symbol": symbol,
+                "row_count": history_rows,
+                "first_date": history.get("trading_date", [None])[0] if history_rows else None,
+                "last_date": history.get("trading_date", [None])[-1] if history_rows else None,
+                "fields": history,
+                "market_snapshot": stock_by_symbol.get(symbol, {}),
+                "format": "Columnar arrays; each field array uses the same row index.",
+            },
             "fundamentals": {
                 "status": "AVAILABLE" if row.get("company_financial_status") == "AVAILABLE" else "PARTIAL",
                 "coverage": row,
@@ -129,6 +180,11 @@ def build(output_dir="output"):
                 **{key: [x for x in rows if safe_symbol(x.get("symbol") or x.get("underlying")) == symbol]
                    for key, rows in csv_modules["derivatives"].items()},
             },
+            "corporate_events": {
+                "status": "AVAILABLE" if corporate_events_by_symbol.get(symbol) else "NO_COMPANY_RECORDS",
+                "events": corporate_events_by_symbol.get(symbol, []),
+                "source_note": "Only records present in the generated corporate-intelligence event dataset are included.",
+            },
             "annual_reports": {
                 "status": "AVAILABLE" if any(safe_symbol(x.get("company_symbol") or x.get("symbol")) == symbol for x in report_rows) else "NOT_INDEXED",
                 "documents": [x for x in report_rows if safe_symbol(x.get("company_symbol") or x.get("symbol")) == symbol],
@@ -145,7 +201,7 @@ def build(output_dir="output"):
         write_json(company_dir / "manifest.json", manifest)
         for key, value in module_payloads.items():
             write_json(company_dir / "modules" / f"{key}.json", value)
-            if value["status"] not in {"NOT_AVAILABLE", "NO_COMPANY_RECORDS", "NOT_INDEXED", "NOT_CONNECTED"}:
+            if value["status"] not in {"NOT_AVAILABLE", "NO_COMPANY_RECORDS", "NOT_INDEXED", "NOT_CONNECTED", "NO_HISTORY"}:
                 module_counts[key] += 1
         directory.append({
             "symbol": symbol, "company_name": name,
