@@ -190,7 +190,7 @@ def search_documents(session, symbol, company_name):
         params = {"q": query}
         if provider == "bing_rss":
             params["format"] = "rss"
-        response = requests.get(
+        response = session.get(
             endpoint, params=params, timeout=6,
             headers={**HEADERS, "Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"},
         )
