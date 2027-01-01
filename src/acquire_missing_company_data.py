@@ -163,7 +163,7 @@ def search_issuer(session, company):
             name_tokens = [t for t in re.findall(r"[a-z0-9]{3,}", name.lower())
                            if t not in {"limited", "ltd", "india", "company", "corporation", "services"}]
             matched_tokens = sum(1 for token in set(name_tokens)
-                                 if re.search(r"\\b" + re.escape(token) + r"\\b", identity_text))
+                                 if re.search(r"\b" + re.escape(token) + r"\b", identity_text))
             symbol_match = bool(re.search(r"(?<![A-Z0-9])" + re.escape(symbol) + r"(?![A-Z0-9])",
                                            (title + " " + href).upper()))
             official_exchange = any(x in host for x in ("nseindia.com", "bseindia.com", "sebi.gov.in"))
