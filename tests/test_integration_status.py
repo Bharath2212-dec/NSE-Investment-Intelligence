@@ -28,6 +28,9 @@ class IntegrationStatusTests(unittest.TestCase):
             self.assertEqual(modules["dcf"]["status"], "CALCULATOR_READY_INPUTS_PENDING")
             self.assertEqual(modules["business_dna"]["metrics"]["verified_relationships"], 0)
             self.assertEqual(modules["live_market"]["metrics"]["order_execution"], False)
+            self.assertEqual(modules["openbb_mcp"]["status"], "LOCAL_READ_ONLY_CONNECTOR_READY")
+            self.assertEqual(modules["openbb_mcp"]["metrics"]["paid_credentials_required"], False)
+            self.assertEqual(modules["openbb_mcp"]["metrics"]["futures_endpoint"], True)
             saved = json.loads((out / "integration_status.json").read_text(encoding="utf-8"))
             self.assertEqual(saved["release_mode"], "FEATURE_SHELLS_DEPLOYED_CONNECTORS_CAN_BE_ADDED_LATER")
 
