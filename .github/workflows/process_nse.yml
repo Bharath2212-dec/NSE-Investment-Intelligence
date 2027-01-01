@@ -22,7 +22,7 @@ permissions:
 concurrency:
   # Keep only the newest code build. Distinct incoming NSE archive uploads
   # receive their own group so one archive run never cancels another.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'push' && contains(toJson(github.event.commits.*.modified), 'data/incoming/') && github.sha || 'latest' }}
+  group: ${{ github.event_name == 'push' && contains(toJson(github.event.commits.*.modified), 'data/incoming/') && format('nse-data-{0}', github.sha) || 'nse-nexus-production' }}
   cancel-in-progress: true
 
 jobs:
