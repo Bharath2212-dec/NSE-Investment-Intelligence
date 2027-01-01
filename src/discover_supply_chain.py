@@ -13,9 +13,20 @@ import requests
 from bs4 import BeautifulSoup
 
 try:
-    import fitz
+    # PyMuPDF 2.x enables its ONNX-backed layout analyser by default. The
+    # supply-chain extractor uses native text extraction and vector-table
+    # detection only; disabling layout avoids loading the ONNX runtime and
+    # keeps the GitHub Actions PDF worker stable on CPU-only runners.
+    import pymupdf as fitz
+    try:
+        fitz.use_layout(False)
+    except (AttributeError, TypeError):
+        pass
 except ImportError:
-    fitz = None
+    try:
+        import fitz
+    except ImportError:
+        fitz = None
 
 BASE = Path("data/supply_chain")
 CACHE_FILE = BASE / "cache" / "discovery_cache.json"
@@ -428,7 +439,7 @@ def extract_pdf(symbol, company_name, doc, session):
                 })
             # Only propose names from tables whose page context and column headers identify a relationship.
             try:
-                finder = page.find_tables()
+                finder = page.find_tables(use_layout=False)
                 tables = finder.tables if finder else []
             except Exception:
                 tables = []
