@@ -22,7 +22,16 @@ class CompanyStoreTests(unittest.TestCase):
                 "companies": {"AAA": {"reported_facts": {"revenue": 10}}}}), encoding="utf-8")
             (out / "quant_dashboard_data.json").write_text(json.dumps({
                 "stocks": [{"symbol": "AAA", "close": 100}] }), encoding="utf-8")
-            (out / "investment_catalogue.json").write_text(json.dumps({
+            (out / "equities.csv").write_text(
+                "trading_date,symbol,series,open,high,low,close,volume,turnover,trades\\n"
+                "2026-12-30,AAA,EQ,90,105,89,100,1200,120000,45\\n"
+                "2026-12-31,AAA,EQ,100,110,98,108,1500,162000,51\\n"
+                "2026-12-31,BBB,EQ,20,22,19,21,300,6300,10\\n",
+                encoding="utf-8")
+            (out / "corporate_intelligence_events.csv").write_text(
+                "symbol,event_type,event_date,source_url\\nAAA,board_meeting,2026-12-31,https://example.com/filing\\n",
+                encoding="utf-8")
+            (out / "investment_catalogue.json").write_text({
                 "stocks": [{"symbol": "AAA", "company_name": "Alpha Ltd"}]}), encoding="utf-8")
             (out / "supply_chain_data.json").write_text(json.dumps({
                 "relationships": [{"company_symbol": "AAA", "counterparty": "Vendor A"}],
@@ -39,6 +48,13 @@ class CompanyStoreTests(unittest.TestCase):
             self.assertEqual(len(json.loads((alpha / "supply_chain.json").read_text())["relationships"]), 1)
             self.assertEqual(len(json.loads((beta / "supply_chain.json").read_text())["unverified_candidates"]), 1)
             self.assertEqual(json.loads((beta / "news.json").read_text())["status"], "NOT_CONNECTED")
+            market = json.loads((alpha / "market_data.json").read_text())
+            self.assertEqual(market["row_count"], 2)
+            self.assertEqual(market["fields"]["close"], [100.0, 108.0])
+            self.assertEqual(market["first_date"], "2026-12-30")
+            self.assertEqual(json.loads((alpha / "corporate_events.json").read_text())["events"][0]["event_type"], "board_meeting")
+            self.assertEqual(json.loads((beta / "market_data.json").read_text())["status"], "AVAILABLE")
+            self.assertEqual(json.loads((beta / "market_data.json").read_text())["row_count"], 1)
 
 if __name__ == "__main__":
     unittest.main()
