@@ -30,6 +30,8 @@ class CompanyStoreTests(unittest.TestCase):
             build(out)
             index = json.loads((out / "company_store/index.json").read_text())
             self.assertEqual(index["company_count"], 2)
+            self.assertTrue((out / "investment_catalogue_index.json").is_file())
+            self.assertTrue((out / "investment_catalogue_products.json").is_file())
             alpha = out / "company_store/companies/AAA/modules"
             beta = out / "company_store/companies/BBB/modules"
             self.assertTrue((out / "company_store/companies/AAA/manifest.json").is_file())
