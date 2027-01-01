@@ -15,6 +15,9 @@ class TerminalCommandLauncherTests(unittest.TestCase):
             self.assertIn(token, source)
         self.assertIn('e.key==="/"', source)
         self.assertIn('placeholder="NSE symbol or command:', source)
+        splitter = Path("src/split_terminal_payload.py").read_text(encoding="utf-8")
+        self.assertIn("command_run_lazy", splitter)
+        self.assertIn("runTerminalCommand(input.value)", splitter)
 
 if __name__ == "__main__":
     unittest.main()
