@@ -8,10 +8,9 @@ class TerminalCommandLauncherTests(unittest.TestCase):
             "function runTerminalCommand", "function terminalHelp",
             "WEI", "DES", "EQS", "UNIV", "FNO", "GP", "HP",
             "VAL", "CF", "SUPPLY", "PORT", "ALRT", "SRC", "AI", "HELP",
-            'openTab("overview")', 'openTab("company")',
-            'openTab("invest")', 'openTab("universe")',
-            'openTab("fo")', 'openTab("technical")',
-            'openTab("portfolio")', 'openTab("alerts")',
+            'WEI:"overview"', 'DES:"company"', 'EQS:"invest"',
+            'UNIV:"universe"', 'FNO:"fo"', 'GP:"technical"',
+            'PORT:"portfolio"', 'ALRT:"alerts"',
         ):
             self.assertIn(token, source)
         self.assertIn('e.key==="/"', source)
