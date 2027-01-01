@@ -7,7 +7,7 @@ function renderStocks(rows=marketStocks){if(!rows.length){$("#stocks-table").inn
 function renderCards(){ if(!marketStocks.length){$("#market-movers").innerHTML='<div class="empty-state">Market movers will appear when verified NSE EOD records load.</div>';return;} $("#market-movers").innerHTML=marketStocks.slice(0,4).map(x=>'<div class="stock-card" data-symbol="'+x.symbol+'"><div class="stock-top"><span class="stock-logo">'+x.logo+'</span><span class="'+(x.up?'change-up':'change-down')+'">'+x.change+'</span></div><h3>'+x.name+'</h3><small>'+x.symbol+' · '+x.sector+'</small><div class="stock-price">'+x.price+'</div></div>').join("");}
 function fundCards(rows,el){if(!rows.length){$(el).innerHTML='<div class="empty-state">No verified product records are loaded for this category.</div>';return;}$(el).innerHTML=rows.map(x=>'<div class="fund-card"><div class="fund-card-head"><span class="stock-logo">'+x.logo+'</span><div><h3>'+x.name+'</h3><small>'+x.type+'</small></div></div><div class="fund-stats"><div><small>Illustrative 3Y CAGR</small><b class="positive">'+x.return+'</b></div><div><small>Sample NAV</small><b>'+x.nav+'</b></div><div><small>Risk label</small><b>'+x.risk+'</b></div><div><small>Data status</small><b>Demo only</b></div></div><button class="outline-btn full" disabled>Details coming soon</button></div>').join("");}
 function renderHoldings(){ if(!holdings.length){$("#holdings-table").innerHTML='<tr><td colspan="5">Your portfolio is empty. Add holdings only after entering your own verified transactions.</td></tr>';return;} $("#holdings-table").innerHTML=holdings.map(x=>'<tr><td><div class="company-cell"><span class="stock-logo">'+x.symbol[0]+'</span><div><b>'+x.name+'</b><small>'+x.symbol+'</small></div></div></td><td>'+x.qty+'</td><td>'+x.avg+'</td><td>'+x.last+'</td><td class="'+(x.gain.startsWith("+")?'change-up':'change-down')+'">'+x.gain+'</td></tr>').join("");}
-function go(page){$$(".page").forEach(x=>x.classList.remove("active"));$("#page-"+page)?.classList.add("active");$$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));const titles={overview:["YOUR MONEY, IN FOCUS","Good evening, investor ✦","A clearer view of the markets and your investments."],stocks:["DISCOVER","Explore stocks","Find companies listed on Indian exchanges."],funds:["INVESTMENT PRODUCTS","Mutual funds","Compare fund categories and understand risk."],etfs:["INVESTMENT PRODUCTS","ETFs, gold & silver","Track exchange-traded funds and commodity-linked instruments."],portfolio:["YOUR MONEY","My portfolio","A single view of your investments and performance."],research:["INTELLIGENCE","Research lab","Company fundamentals and quantitative research."],derivatives:["ADVANCED MARKETS","F&O studio","Explore derivatives data and strategy analytics."],assistant:["INVEST AI","Your research companion","Understand markets and companies with an AI assistant."],connectors:["PLATFORM STATUS","Integration centre","See which modules are deployed and which data connectors still need to be connected."]};let t=titles[page]||titles.overview;$("#eyebrow").textContent=t[0];$("#page-title").textContent=t[1];$("#page-subtitle").textContent=t[2];window.scrollTo({top:0,behavior:"smooth"});}
+function go(page){$$(".page").forEach(x=>x.classList.remove("active"));$("#page-"+page)?.classList.add("active");$$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.page===page));const titles={overview:["YOUR MONEY, IN FOCUS","Good evening, investor ✦","A clearer view of the markets and your investments."],stocks:["DISCOVER","Explore stocks","Find companies listed on Indian exchanges."],funds:["INVESTMENT PRODUCTS","Mutual funds","Compare fund categories and understand risk."],etfs:["INVESTMENT PRODUCTS","ETFs, gold & silver","Track exchange-traded funds and commodity-linked instruments."],portfolio:["YOUR MONEY","My portfolio","A single view of your investments and performance."],research:["INTELLIGENCE","Research lab","Company fundamentals and quantitative research."],derivatives:["ADVANCED MARKETS","F&O studio","Explore derivatives data and strategy analytics."],assistant:["INVEST AI","Your research companion","Understand markets and companies with an AI assistant."],connectors:["PLATFORM STATUS","Integration centre","See which modules are deployed and which data connectors still need to be connected."]};let t=titles[page]||titles.overview;$("#eyebrow").textContent=t[0];$("#page-title").textContent=t[1];$("#page-subtitle").textContent=t[2];if(page==="research")loadCompanyDirectory();if(page==="funds"||page==="research")loadInvestmentProducts();window.scrollTo({top:0,behavior:"smooth"});}
 $("#navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)go(b.dataset.page)});document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go);const stock=e.target.closest("[data-symbol]");if(stock){go("research");$("#research-company").value=stock.dataset.symbol;showCompanyCoverage(stock.dataset.symbol);}});
 renderStocks();renderCards();fundCards(funds,"#fund-grid");fundCards(etfs,"#etf-grid");renderHoldings();
 $("#stock-filter").addEventListener("change",e=>renderStocks(e.target.value==="all"?marketStocks:marketStocks.filter(x=>x.group===e.target.value)));
@@ -24,7 +24,7 @@ document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLower
 const formatINR = value => value==null || value==="" || !Number.isFinite(Number(value)) ? "—" : "₹"+Number(value).toLocaleString("en-IN",{maximumFractionDigits:2});
 const safeText = value => String(value==null?"":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 let companyDirectory=[];
-let companyDirectoryPromise=Promise.resolve(false);
+let companyDirectoryPromise=null;
 let selectedCompanySymbol="";
 let companyLoadSequence=0;
 function companyTabs(active){return '<div class="company-module-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:14px 0">'+[
@@ -72,9 +72,14 @@ async function showCompanyModule(key){
   el.innerHTML=companyTabs(key)+ (key==="fundamentals"?renderFundamentalsModule(payload):renderGenericCompanyModule(key,payload));
  }catch(error){if(symbol===selectedCompanySymbol)el.innerHTML=companyTabs(key)+'<div class="info-panel">This company module is not available in the current deployment: '+safeText(error.message)+'. Other company modules remain independent.</div>';}
 }
+function loadCompanyDirectory(){
+ if(companyDirectoryPromise)return companyDirectoryPromise;
+ companyDirectoryPromise=fetch("../company_store/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("company index HTTP "+r.status);return r.json()}).then(data=>{companyDirectory=data.companies||[];return true;}).catch(err=>{console.warn("Company directory unavailable:",err);return false;});
+ return companyDirectoryPromise;
+}
 async function showCompanyCoverage(query){
  const el=$("#research-result");if(!el)return;
- if(!companyDirectory.length)await companyDirectoryPromise;
+ if(!companyDirectory.length)await loadCompanyDirectory();
  const q=String(query||"").trim().toUpperCase();
  const row=companyDirectory.find(x=>String(x.symbol||"").toUpperCase()===q)||companyDirectory.find(x=>String(x.company_name||"").toUpperCase().includes(q));
  if(!row){el.textContent="No exact NSE issuer match for "+query+". Try the exchange symbol or a longer company name.";return;}
@@ -85,24 +90,17 @@ async function showCompanyCoverage(query){
  if(seq!==companyLoadSequence)return;
 }
 $("#research-result").addEventListener("click",e=>{const b=e.target.closest("[data-company-module]");if(b)showCompanyModule(b.dataset.companyModule);});
-fetch("../investment_catalogue.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("catalogue HTTP "+r.status);return r.json()}).then(data=>{
+fetch("../investment_catalogue_index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("catalogue HTTP "+r.status);return r.json()}).then(data=>{
  const live=(data.stocks||[]).filter(x=>x.symbol);
  if(live.length){
   marketStocks.splice(0,marketStocks.length,...live.map(x=>({symbol:String(x.symbol),name:x.company_name||x.symbol,price:formatINR(x.close),change:x.day_change_pct==null?"EOD":(Number(x.day_change_pct)>=0?"+":"")+Number(x.day_change_pct).toFixed(2)+"%",up:x.day_change_pct==null?true:Number(x.day_change_pct)>=0,cap:"—",sector:x.sector||"Unclassified",group:"all",logo:String(x.symbol).slice(0,1),data_status:x.data_status||"EOD_NOT_LIVE"})));
   renderStocks();renderCards();
   const note=$(".market-status");if(note)note.innerHTML='<i></i> NSE end-of-day data · not live';
  }
- const fundsLive=data.mutual_funds||[];
- if(fundsLive.length)renderAMFIFunds(fundsLive);
- renderNSEFilings(data.nse_filings||[]);
- const status=data.sources||{};
  const noteEl=document.querySelector(".notice div span");
  if(noteEl)noteEl.textContent="NSE stock values are end-of-day archive data, not live quotes. Mutual-fund NAV comes from AMFI when available. NSE financial results are filing-discovery records; audited statement extraction is a separate step.";
- const amfiStatus=status.amfi?.status||"UNAVAILABLE";
- const fundHeading=document.querySelector("#page-funds .section-heading p");
- if(fundHeading)fundHeading.textContent="AMFI NAV source: "+amfiStatus+" · "+(status.amfi?.records||0)+" schemes";
 }).catch(err=>{console.warn("Investment catalogue unavailable:",err);});
-companyDirectoryPromise=fetch("../company_store/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("company index HTTP "+r.status);return r.json()}).then(data=>{companyDirectory=data.companies||[];return true;}).catch(err=>{console.warn("Company directory unavailable:",err);return false;});
+
 $("#research-run").onclick=()=>{const q=$("#research-company").value.trim();if(!q){$("#research-result").textContent="Enter a company name or NSE symbol.";return;}if(companyDirectory.length)showCompanyCoverage(q);else $("#research-result").textContent="Company directory is not available in this deployment yet.";};
 
 
