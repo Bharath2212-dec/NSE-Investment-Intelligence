@@ -149,7 +149,12 @@ function ensureTerminalModule(name){
 
     old_run = 'function runGlobalSearch(){var q=document.getElementById("globalSearch").value;var x=findCompany(q);if(!x){document.getElementById("globalSearch").setCustomValidity("No quantitative stock record found for this search. Try the NSE symbol.");document.getElementById("globalSearch").reportValidity();return}document.getElementById("globalSearch").setCustomValidity("");selectedCompany=x;drawCompany(x);openTab("company")}'
     new_run = 'function runGlobalSearch(){var input=document.getElementById("globalSearch");ensureTerminalModule("universe").then(function(ok){if(!ok)return;var x=findCompany(input.value);if(!x){input.setCustomValidity("No quantitative stock record found for this search. Try the NSE symbol.");input.reportValidity();return}input.setCustomValidity("");selectedCompany=x;drawCompany(x);openTab("company")})}'
-    html = replace_once(html, old_run, new_run, "global search action")
+    command_run = 'function runGlobalSearch(){var q=document.getElementById("globalSearch").value;if(runTerminalCommand(q))return;var x=findCompany(q);if(!x){document.getElementById("globalSearch").setCustomValidity("No quantitative NSE stock record found. Enter a company symbol or command such as EQS, FNO or HELP.");document.getElementById("globalSearch").reportValidity();return}document.getElementById("globalSearch").setCustomValidity("");selectedCompany=x;drawCompany(x);openTab("company")}'
+    command_run_lazy = 'function runGlobalSearch(){var input=document.getElementById("globalSearch");ensureTerminalModule("universe").then(function(ok){if(!ok)return;if(runTerminalCommand(input.value))return;var x=findCompany(input.value);if(!x){input.setCustomValidity("No quantitative NSE stock record found. Enter a company symbol or command such as EQS, FNO or HELP.");input.reportValidity();return}input.setCustomValidity("");selectedCompany=x;drawCompany(x);openTab("company")})}'
+    if command_run in html:
+        html = replace_once(html, command_run, command_run_lazy, "command-aware global search action")
+    else:
+        html = replace_once(html, old_run, new_run, "global search action")
 
     # Remove the eager all-in-one terminal fetch; modules are fetched on first use.
     html, count = re.subn(

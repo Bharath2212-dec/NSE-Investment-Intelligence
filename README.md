@@ -78,3 +78,8 @@ No live orders are placed by this project.
 ## Feature modules and later connections
 
 The deployed app includes the Company Research, Valuation, Peer Benchmarks, DCF, Business DNA and Integration Centre workspaces. Their current data-connector readiness is published in `integration_status.json`; missing data is shown as pending rather than filled with sample figures. Read [the feature scaffold and connector plan](docs/FEATURE_SCAFFOLDS_AND_CONNECTOR_PLAN.md) for the financial-data contract, valuation calculation engines, evidence requirements and the later read-only Angel One service setup. The Angel One backend is a disconnected scaffold and is not active until private credentials and paid cloud hosting are configured.
+
+
+## Terminal command interface and open-source references
+
+The NSE terminal includes a keyboard-first command launcher inspired by open-source terminal interaction patterns. Use `RELIANCE DES`, `INFY GP`, `TCS VAL`, `EQS`, `FNO`, `SUPPLY`, `SRC`, or `HELP`; press `/` to focus the command bar. Commands route into existing NSE modules and retain the project's source-date and EOD limitations. See [the terminal pattern review and command map](docs/OPEN_SOURCE_TERMINAL_PATTERNS.md). The reference projects are not bundled as runtime dependencies; no paid feed, login, or broker order execution is added.
