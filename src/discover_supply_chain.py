@@ -170,14 +170,9 @@ def nse_filing_documents(session, symbol, company_name):
     return unique[:MAX_PDFS_PER_COMPANY]
 
 def search_documents(session, symbol, company_name):
-    """Search multiple public web indexes for issuer-hosted annual reports and BRSR PDFs.
+    """Search public indexes concurrently; search hits remain unverified leads."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
 
-    Search results are discovery leads only. A document is accepted only after
-    its URL is fetched and parsed as a PDF; relationship candidates still need
-    page-level evidence and human review.
-    """
-    # Keep the query broad enough for public indexes; strict quotes + OR + filetype
-    # operators returned empty result sets for many otherwise searchable issuers.
     queries = [
         f'"{company_name}" "{symbol}" annual report filetype:pdf',
         f'"{company_name}" BRSR sustainability report filetype:pdf',
@@ -186,67 +181,75 @@ def search_documents(session, symbol, company_name):
         f'site:bseindia.com "{company_name}" annual report OR XBRL',
         f'site:mca.gov.in "{company_name}" XBRL financial statements',
     ]
-    found = []
-
-    def add_result(href, title):
-        href = unwrap_url(href)
-        if not href.startswith(("http://", "https://")):
-            return
-        parsed = urlparse(href)
-        host = parsed.netloc.lower()
-        path = parsed.path.lower()
-        if any(x in host for x in (
-            "duckduckgo.", "google.", "facebook.", "linkedin.",
-            "moneycontrol.", "screener.", "trendlyne.", "bing.com",
-            "yahoo.com"
-        )):
-            return
-        if not (path.endswith(".pdf") or any(k in (path + " " + title.lower()) for k in (
-            "annual", "brsr", "sustainability", "investor", "integrated-report",
-            "business-responsibility"
-        ))):
-            return
-        found.append({"url": href, "title": clean(title) or f"{company_name} disclosure", "host": host})
-
-    # DuckDuckGo HTML results.
     providers = [
         ("duckduckgo", "https://html.duckduckgo.com/html/", "html"),
         ("bing_rss", "https://www.bing.com/search", "rss"),
     ]
-    for provider, endpoint, mode in providers:
-        provider_count = 0
-        for query in queries:
-            try:
-                params = {"q": query}
-                if provider == "bing_rss": params["format"] = "rss"
-                response = session.get(endpoint, params=params, timeout=5,
-                    headers={"Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"})
-                response.raise_for_status()
-                if mode == "html":
-                    soup = BeautifulSoup(response.content, "html.parser")
-                    for link in soup.select("a.result__a"):
-                        before = len(found); add_result(link.get("href", ""), link.get_text(" ", strip=True))
-                        provider_count += int(len(found) > before)
-                else:
-                    root = ET.fromstring(response.content)
-                    local_name = lambda tag: tag.rsplit("}", 1)[-1].lower()
-                    for item in root.iter():
-                        if local_name(item.tag) not in {"item", "entry"}: continue
-                        title = next((node for node in item if local_name(node.tag) == "title"), None)
-                        link = next((node for node in item if local_name(node.tag) == "link"), None)
-                        href = ((link.text or "").strip() or link.attrib.get("href", "")) if link is not None else ""
-                        if href:
-                            before = len(found); add_result(href, "".join(title.itertext()).strip() if title is not None else "")
-                            provider_count += int(len(found) > before)
-            except Exception as exc:
-                print(f"Supply-chain search {provider} unavailable for {symbol}: {clean(exc)[:100]}")
-        print(f"Supply-chain search {provider} {symbol}: {provider_count} unique leads")
 
-    # Prefer direct PDFs and official issuer/exchange/regulator hosts.
-    official_markers = (
-        ".com", ".co.in", ".in", "nseindia.com", "bseindia.com",
-        "annualreports.com", "sebi.gov.in"
-    )
+    def fetch_one(provider, endpoint, mode, query):
+        params = {"q": query}
+        if provider == "bing_rss":
+            params["format"] = "rss"
+        response = requests.get(
+            endpoint, params=params, timeout=6,
+            headers={**HEADERS, "Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"},
+        )
+        response.raise_for_status()
+        results = []
+        if mode == "html":
+            soup = BeautifulSoup(response.content, "html.parser")
+            links = [(link.get("href", ""), link.get_text(" ", strip=True))
+                     for link in soup.select("a.result__a")]
+        else:
+            root = ET.fromstring(response.content)
+            links = []
+            local_name = lambda tag: tag.rsplit("}", 1)[-1].lower()
+            for item in root.iter():
+                if local_name(item.tag) not in {"item", "entry"}:
+                    continue
+                title = next((node for node in item if local_name(node.tag) == "title"), None)
+                link = next((node for node in item if local_name(node.tag) == "link"), None)
+                href = ((link.text or "").strip() or link.attrib.get("href", "")) if link is not None else ""
+                if href:
+                    links.append((href, "".join(title.itertext()).strip() if title is not None else ""))
+        for href, title in links:
+            href = unwrap_url(href)
+            if not href.startswith(("http://", "https://")):
+                continue
+            parsed = urlparse(href)
+            host, path = parsed.netloc.lower(), parsed.path.lower()
+            if any(x in host for x in ("duckduckgo.", "google.", "facebook.", "linkedin.",
+                                       "moneycontrol.", "screener.", "trendlyne.", "bing.com", "yahoo.com")):
+                continue
+            if not (path.endswith(".pdf") or any(k in (path + " " + title.lower()) for k in (
+                "annual", "brsr", "sustainability", "investor", "integrated-report", "business-responsibility"
+            ))):
+                continue
+            results.append({"url": href, "title": clean(title) or f"{company_name} disclosure", "host": host})
+        return provider, results
+
+    found = []
+    tasks = [(provider, endpoint, mode, query)
+             for provider, endpoint, mode in providers for query in queries]
+    # Twelve independent requests run concurrently instead of serially. This
+    # removes the dominant per-company wait while keeping a strict timeout on
+    # each public search request and no paid/keyed dependencies.
+    with ThreadPoolExecutor(max_workers=min(12, len(tasks))) as pool:
+        futures = [pool.submit(fetch_one, *task) for task in tasks]
+        provider_counts = {provider: set() for provider, _, _ in providers}
+        for future in as_completed(futures):
+            try:
+                provider, results = future.result()
+                for item in results:
+                    found.append(item)
+                    provider_counts[provider].add(item["url"])
+            except Exception as exc:
+                print(f"Supply-chain public search unavailable for {symbol}: {clean(exc)[:100]}")
+
+    for provider, urls in provider_counts.items():
+        print(f"Supply-chain search {provider} {symbol}: {len(urls)} unique leads")
+
+    official_markers = (".com", ".co.in", ".in", "nseindia.com", "bseindia.com", "annualreports.com", "sebi.gov.in")
     found.sort(key=lambda x: (
         0 if urlparse(x["url"]).path.lower().endswith(".pdf") else 1,
         0 if any(k in x["host"] for k in ("nseindia.com", "bseindia.com", "sebi.gov.in")) else 1,
