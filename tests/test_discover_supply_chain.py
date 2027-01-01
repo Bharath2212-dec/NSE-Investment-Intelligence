@@ -36,6 +36,8 @@ class SupplyChainCandidateQualityTests(unittest.TestCase):
         source = Path("src/discover_supply_chain.py").read_text(encoding="utf-8")
         self.assertIn("fitz.use_layout(False)", source)
         self.assertIn("page.find_tables(use_layout=False)", source)
+        self.assertIn("except TypeError:", source)
+        self.assertIn("finder = page.find_tables()", source)
 
 
     def test_matching_issuer_document_is_accepted(self):
