@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from src.discover_supply_chain import (
     extract_named_relationship_mentions,
@@ -30,6 +31,12 @@ class SupplyChainCandidateQualityTests(unittest.TestCase):
             "CHEMOXSEC", "CHEMOX SECURITIES LIMITED", doc,
             "MODEC annual securities report. ExxonMobil Guyana Limited is listed here."
         ))
+
+    def test_pdf_discovery_disables_onnx_layout_runtime(self):
+        source = Path("src/discover_supply_chain.py").read_text(encoding="utf-8")
+        self.assertIn("fitz.use_layout(False)", source)
+        self.assertIn("page.find_tables(use_layout=False)", source)
+
 
     def test_matching_issuer_document_is_accepted(self):
         doc = {
