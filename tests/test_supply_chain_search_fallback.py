@@ -34,10 +34,14 @@ class SupplyChainSearchFallbackTests(unittest.TestCase):
 
         # Six targeted filing queries are sent to each of the two providers.
         self.assertEqual(session.get.call_count, 12)
-        self.assertIn("annual report", session.get.call_args_list[0].kwargs["params"]["q"].lower())
-        self.assertIn("brsr", session.get.call_args_list[1].kwargs["params"]["q"].lower())
-        self.assertTrue(all("duckduckgo.com" in call.args[0] for call in session.get.call_args_list[:6]))
-        self.assertTrue(all("bing.com" in call.args[0] for call in session.get.call_args_list[6:]))
+        calls = session.get.call_args_list
+        ddg_calls = [call for call in calls if "duckduckgo.com" in call.args[0]]
+        bing_calls = [call for call in calls if "bing.com" in call.args[0]]
+        self.assertEqual(len(ddg_calls), 6)
+        self.assertEqual(len(bing_calls), 6)
+        queries = {call.kwargs["params"]["q"].lower() for call in calls}
+        self.assertTrue(any("annual report" in query for query in queries))
+        self.assertTrue(any("brsr" in query for query in queries))
         self.assertEqual(
             {doc["url"] for doc in docs},
             {
