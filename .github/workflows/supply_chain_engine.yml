@@ -47,11 +47,11 @@ jobs:
           path: output/
 
       - name: Discover company reports and extract supply-chain evidence
-        timeout-minutes: 14
+        timeout-minutes: 16
         env:
           NSE_DATA_PERMISSION: ${{ secrets.NSE_DATA_PERMISSION }}
-          SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS: "720"
-          SUPPLY_CHAIN_REFRESH_LIMIT: "80"
+          SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS: "900"
+          SUPPLY_CHAIN_REFRESH_LIMIT: "160"
           SUPPLY_CHAIN_MAX_PDFS_PER_COMPANY: "3"
         run: python src/discover_supply_chain.py --output-dir output
 
