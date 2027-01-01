@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "src/build_terminal.py"
+      - "src/build_company_store.py"
+      - "tests/test_company_store.py"
       - "src/build_integration_status.py"
       - "src/valuation_models.py"
       - "tests/test_integration_status.py"
@@ -115,7 +117,8 @@ jobs:
           node --check app/app.js
           node --check annual_reports.js
           python tests/test_investment_app.py
-          python -m py_compile src/build_investment_catalogues.py
+          python -m py_compile src/build_investment_catalogues.py src/build_company_store.py
+          python -m unittest discover -s tests -p 'test_company_store.py'
           python tests/test_investment_catalogues.py
       - name: Test supply-chain discovery and evidence verification
         run: python -m unittest discover -s tests -p 'test_supply_chain_candidate_quality.py'
