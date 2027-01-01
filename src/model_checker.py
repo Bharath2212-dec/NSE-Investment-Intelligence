@@ -98,15 +98,40 @@ def check(output_dir="output", minimum_history_sessions=1250):
     companies = fundamentals.get("companies", {}) if isinstance(fundamentals, dict) else {}
     facts_status = read_json(out / "global_financials_status.json", {})
     fact_count = facts_status.get("records", 0) if isinstance(facts_status, dict) else 0
+
+    # The platform also imports an attributed CC BY annual-report dataset. It
+    # is a real financial source, but it is not the same as official NSE XBRL
+    # and does not carry original PDF/page citations. Report it as partial
+    # coverage instead of incorrectly claiming that no financials exist.
+    annual_reports = read_json(out / "annual_report_financials.json", {})
+    annual_companies = annual_reports.get("companies", {}) if isinstance(annual_reports, dict) else {}
+    annual_status = read_json(out / "annual_report_financials_status.json", {})
+    annual_records = sum(
+        len(basis.get("records", []))
+        for company in annual_companies.values() if isinstance(company, dict)
+        for basis in (company.get("bases", {}) or {}).values() if isinstance(basis, dict)
+    ) if isinstance(annual_companies, dict) else 0
+    annual_imported = len(annual_companies) if isinstance(annual_companies, dict) else 0
+
     if not isinstance(companies, dict):
         models["fundamentals"] = model("FAIL", "Fundamentals company map has invalid schema")
-    elif not companies or not fact_count:
-        models["fundamentals"] = model("WARN", "No filing-linked company financials; valuation cannot be populated",
+    elif fact_count:
+        models["fundamentals"] = model("PASS", "Official filing-linked financial facts and calculations are present",
                                         companies=len(companies), source_facts=fact_count,
-                                        upstream_status=facts_status.get("status", "missing"))
+                                        annual_report_companies=annual_imported,
+                                        annual_report_records=annual_records)
+    elif annual_imported and annual_records:
+        models["fundamentals"] = model("WARN", "Secondary annual-report financials are available; official NSE XBRL facts and page-level source citations remain incomplete",
+                                        companies=len(companies), source_facts=0,
+                                        annual_report_companies=annual_imported,
+                                        annual_report_records=annual_records,
+                                        annual_report_status=annual_status.get("status", "unknown"))
     else:
-        models["fundamentals"] = model("PASS", "Company financial facts and calculations are present",
-                                        companies=len(companies), source_facts=fact_count)
+        models["fundamentals"] = model("WARN", "No usable filing-linked or annual-report financial facts are available",
+                                        companies=len(companies), source_facts=fact_count,
+                                        annual_report_companies=annual_imported,
+                                        annual_report_records=annual_records,
+                                        upstream_status=facts_status.get("status", "missing"))
 
     price_multiples = {"P/E", "EV/EBITDA", "P/B", "P/S"}
     populated_multiples = 0
