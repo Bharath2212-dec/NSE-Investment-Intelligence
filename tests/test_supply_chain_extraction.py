@@ -42,12 +42,12 @@ def test_public_search_queries_are_dispatched_concurrently(monkeypatch):
         def raise_for_status(self):
             return None
 
-    def fake_get(url, **kwargs):
-        calls.append((url, kwargs.get("params", {}).get("q")))
-        return Response()
+    class Session:
+        def get(self, url, **kwargs):
+            calls.append((url, kwargs.get("params", {}).get("q")))
+            return Response()
 
-    monkeypatch.setattr(MODULE.requests, "get", fake_get)
-    MODULE.search_documents(None, "TESTCO", "Test Company Limited")
+    MODULE.search_documents(Session(), "TESTCO", "Test Company Limited")
     assert len(calls) == 12
     assert {url for url, _ in calls} == {
         "https://html.duckduckgo.com/html/",
