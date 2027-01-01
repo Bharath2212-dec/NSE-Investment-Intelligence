@@ -9,6 +9,7 @@ on:
     paths:
       - "data/incoming/*.zip"
       - "src/**"
+      - "openbb_nse_extension/**"
       - "requirements.txt"
       - ".github/workflows/**"
 
