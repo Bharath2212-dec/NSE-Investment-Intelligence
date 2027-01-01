@@ -38,7 +38,7 @@ MAX_REFRESH_PER_RUN = max(16, int(os.environ.get("SUPPLY_CHAIN_REFRESH_LIMIT", "
 MAX_DISCOVERY_SECONDS = max(60, int(os.environ.get("SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS", "360")))
 MAX_PDFS_PER_COMPANY = max(2, int(os.environ.get("SUPPLY_CHAIN_MAX_PDFS_PER_COMPANY", "3")))
 MAX_PDF_BYTES = 50 * 1024 * 1024
-EXTRACTOR_VERSION = 7
+EXTRACTOR_VERSION = 8
 DOCUMENT_DIR = BASE / "documents"
 NSE_HOME = "https://www.nseindia.com"
 NSE_ANNUAL_REPORT_API = "https://www.nseindia.com/api/annual-reports"
@@ -269,10 +269,10 @@ def relation_type(text):
 def extract_named_relationship_mentions(page_text):
     """Extract cautious, unverified candidates from explicit named-entity sentences."""
     patterns = (
-        ("supplier", r"(?:key|major|principal|main)?\s*(?:suppliers|vendors)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
-        ("customer", r"(?:key|major|principal|main)?\s*(?:customers|clients)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
-        ("buyer", r"(?:key|major|principal|main)?\s*(?:buyers|purchasers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
-        ("distributor", r"(?:key|major|authorised|authorized)?\s*(?:distributors|dealers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("supplier", r"(?:(?:our|its|their)\s+)?(?:key|major|principal|main)?\s*(?:suppliers|vendors)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("customer", r"(?:(?:our|its|their)\s+)?(?:key|major|principal|main)?\s*(?:customers|clients)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("buyer", r"(?:(?:our|its|their)\s+)?(?:key|major|principal|main)?\s*(?:buyers|purchasers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
+        ("distributor", r"(?:(?:our|its|their)\s+)?(?:key|major|authorised|authorized)?\s*(?:distributors|dealers)\s+(?:include|included|are|such as|namely)\s+([^.;\n]{3,220})"),
     )
     found = []
     for kind, pattern in patterns:
@@ -297,20 +297,23 @@ def extract_named_relationship_mentions(page_text):
     return unique
 
 def classify_relationship_table(header):
-    """Return a relationship type and counterparty-name column only for explicit headers."""
+    """Identify explicit counterparty columns across common annual-report header variants."""
     cleaned = [clean(cell).lower() for cell in header]
     matches = []
+    name_markers = ("name", "entity", "company", "counterparty", "party")
     for index, cell in enumerate(cleaned):
-        if "name" not in cell:
-            continue
         for kind, words in RELATION_WORDS.items():
-            if any(re.search(r"\b" + re.escape(word) + r"\b", cell) for word in words):
+            has_relation = any(re.search(r"\b" + re.escape(word) + r"\b", cell) for word in words)
+            has_identity = any(marker in cell for marker in name_markers)
+            standalone = any(re.fullmatch(r"(?:key |major |principal |top |main )?" + re.escape(word), cell) for word in words)
+            if has_relation and (has_identity or standalone):
                 matches.append((kind, index))
     kinds = {kind for kind, _ in matches}
     if len(kinds) != 1 or not matches:
         return "", None
+    if len({index for _, index in matches}) != 1:
+        return "", None
     return matches[0]
-
 
 def is_plausible_name(value):
     value = clean(value)
