@@ -50,12 +50,12 @@ class ModelCheckerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
             (out / "quantitative_stock_metrics.csv").write_text(
-                "symbol,quant_score_0_100,signal\\nABC,76.5,BUY\\n", encoding="utf-8")
+                "symbol,quant_score_0_100,signal\nABC,76.5,BUY\n", encoding="utf-8")
             (out / "quant_dashboard_data.json").write_text(
                 '{"stocks":[{"symbol":"ABC"}]}', encoding="utf-8")
             (out / "quant_history.json").write_text(
                 json.dumps({"history_dates":["2021-01-01"] * 1250}), encoding="utf-8")
-            (out / "fo_data_status.csv").write_text("source,status\\nNSE,available\\n", encoding="utf-8")
+            (out / "fo_data_status.csv").write_text("source,status\nNSE,available\n", encoding="utf-8")
             (out / "fundamentals_data.json").write_text('{"companies":{}}', encoding="utf-8")
             (out / "global_financials_status.json").write_text(
                 '{"status":"permission_required","records":0}', encoding="utf-8")
