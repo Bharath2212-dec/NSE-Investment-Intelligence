@@ -213,7 +213,7 @@ def build(output_dir="output"):
         write_json(company_dir / "manifest.json", manifest)
         for key, value in module_payloads.items():
             write_json(company_dir / "modules" / f"{key}.json", value)
-            if value["status"] not in {"NOT_AVAILABLE", "NO_COMPANY_RECORDS", "NOT_INDEXED", "NOT_CONNECTED", "NO_HISTORY"}:
+            if value["status"] not in {"NOT_AVAILABLE", "NO_COMPANY_RECORDS", "NOT_INDEXED", "NOT_CONNECTED", "NO_HISTORY", "NO_PUBLIC_RESULTS_FOUND", "NOT_SEARCHED"}:
                 module_counts[key] += 1
         directory.append({
             "symbol": symbol, "company_name": name,
