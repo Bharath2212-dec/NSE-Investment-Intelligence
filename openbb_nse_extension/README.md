@@ -37,10 +37,10 @@ openbb-api --host 127.0.0.1 --port 6900
 Terminal 2 — MCP server:
 
 ```powershell
-openbb-mcp
+openbb-mcp --allowed-categories nse --tool-discovery
 ```
 
-The MCP server exposes the installed NSE commands to compatible AI clients. Use the local MCP URL printed by the server in the client's MCP connection settings. Keep the API bound to localhost unless you deliberately configure authentication and a secure network boundary.
+The MCP server exposes only the NSE category through dynamic tool discovery to compatible AI clients. The default streamable-HTTP endpoint is `http://127.0.0.1:8001/mcp`; use that local URL in the client's MCP connection settings. Keep the API bound to localhost unless you deliberately configure authentication and a secure network boundary.
 
 ## Python examples
 
