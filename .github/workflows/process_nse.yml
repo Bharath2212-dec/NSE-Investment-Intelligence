@@ -20,8 +20,10 @@ permissions:
   id-token: write
 
 concurrency:
-  group: nse-nexus-production
-  queue: max
+  # Keep only the newest code build. Distinct incoming NSE archive uploads
+  # receive their own group so one archive run never cancels another.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'push' && contains(toJson(github.event.commits.*.modified), 'data/incoming/') && github.sha || 'latest' }}
+  cancel-in-progress: true
 
 jobs:
   data-engine:
