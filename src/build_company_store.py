@@ -15,8 +15,8 @@ from typing import Any
 
 import pandas as pd
 
-MODULES = ("profile", "fundamentals", "quant", "supply_chain", "derivatives",
-           "annual_reports", "news")
+MODULES = ("profile", "market_history", "annual_financials", "fundamentals", "quant",
+           "corporate_filings", "supply_chain", "derivatives", "annual_reports", "news")
 
 def read_json(path: Path, default: Any):
     try:
@@ -60,6 +60,28 @@ def build(output_dir="output"):
     root = out / "company_store"
     companies_root = root / "companies"
 
+    # Raw source layer: keep market history and issuer financial statements
+    # separate from calculated analysis so later engines can re-run models.
+    price_rows = read_csv(out / "equities.csv")
+    price_fields = ("date", "timestamp", "symbol", "series", "open", "high", "low",
+                    "close", "prev_close", "volume", "turnover", "traded_value",
+                    "deliverable_qty", "deliverable_pct")
+    history_by_symbol: dict[str, list[dict]] = {}
+    for item in price_rows:
+        sym = safe_symbol(item.get("symbol"))
+        if not sym:
+            continue
+        history_by_symbol.setdefault(sym, []).append(
+            {key: item.get(key, "") for key in price_fields if key in item}
+        )
+    for sym, rows in history_by_symbol.items():
+        rows.sort(key=lambda item: str(item.get("date") or item.get("timestamp") or ""))
+
+    annual_payload = read_json(out / "annual_report_financials.json", {})
+    annual_by_symbol = annual_payload.get("companies", {}) if isinstance(annual_payload, dict) else {}
+    annual_status = read_json(out / "annual_report_financials_status.json", {})
+    catalogue_filings = []
+    catalogue_corporate_actions = []
     coverage_payload = read_json(out / "company_data_coverage.json", {})
     coverage_rows = company_rows(coverage_payload)
     fundamentals_payload = read_json(out / "fundamentals_data.json", {})
@@ -68,6 +90,11 @@ def build(output_dir="output"):
     quant_rows = quant_payload.get("stocks", []) if isinstance(quant_payload, dict) else []
     quant_by_symbol = by_symbol(quant_rows)
     investment = read_json(out / "investment_catalogue.json", {})
+    if isinstance(investment, dict):
+        catalogue_filings = investment.get("nse_filings", []) or []
+        catalogue_corporate_actions = investment.get("corporate_actions", []) or []
+    corporate_payload = read_json(out / "corporate_intelligence.json", {})
+    corporate_events = corporate_payload.get("events", []) if isinstance(corporate_payload, dict) else []
     stock_by_symbol = by_symbol(investment.get("stocks", []) if isinstance(investment, dict) else [])
     supply = read_json(out / "supply_chain_data.json", {})
     report_payload = read_json(out / "annual_report_documents.json", [])
@@ -102,8 +129,29 @@ def build(output_dir="output"):
             "market_price": row.get("market_price"), "price_status": row.get("price_status"),
             "financial_status": row.get("company_financial_status"),
         }
+        company_history = history_by_symbol.get(symbol, [])
+        raw_financials = annual_by_symbol.get(symbol, {}) if isinstance(annual_by_symbol, dict) else {}
+        company_filings = [x for x in catalogue_filings + corporate_events
+                           if safe_symbol(x.get("symbol") or x.get("company_symbol")) == symbol]
+        company_actions = [x for x in catalogue_corporate_actions
+                           if safe_symbol(x.get("symbol") or x.get("company_symbol")) == symbol]
         module_payloads = {
             "profile": {"status": "AVAILABLE", "data": profile},
+            "market_history": {
+                "status": "AVAILABLE" if company_history else "NO_PRICE_HISTORY",
+                "source_file": "equities.csv",
+                "row_count": len(company_history),
+                "fields": list(price_fields),
+                "data": company_history,
+            },
+            "annual_financials": {
+                "status": "AVAILABLE" if raw_financials else "NOT_SOURCED",
+                "source": annual_payload.get("source", "NSE annual-report financial dataset") if isinstance(annual_payload, dict) else "NSE annual-report financial dataset",
+                "source_commit": annual_payload.get("source_commit", "") if isinstance(annual_payload, dict) else "",
+                "license": annual_payload.get("license", "") if isinstance(annual_payload, dict) else "",
+                "dataset_status": annual_status.get("status", "UNKNOWN"),
+                "data": raw_financials,
+            },
             "fundamentals": {
                 "status": "AVAILABLE" if row.get("company_financial_status") == "AVAILABLE" else "PARTIAL",
                 "coverage": row,
@@ -114,6 +162,11 @@ def build(output_dir="output"):
                 "market_snapshot": stock_by_symbol.get(symbol, {}),
                 "dashboard_metrics": quant_by_symbol.get(symbol, {}),
                 "quantitative_metrics": quant_extra.get(symbol, {}),
+            },
+            "corporate_filings": {
+                "status": "AVAILABLE" if company_filings or company_actions else "NO_COMPANY_RECORDS",
+                "filings": company_filings,
+                "corporate_actions": company_actions,
             },
             "supply_chain": {
                 "status": "AVAILABLE" if any(safe_symbol(x.get("company_symbol")) == symbol for x in relationships + candidates + evidence + disclosures + sources) else "NO_COMPANY_RECORDS",
