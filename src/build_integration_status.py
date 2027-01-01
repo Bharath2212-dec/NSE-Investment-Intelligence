@@ -181,6 +181,15 @@ def build(output_dir: str = "output") -> dict[str, Any]:
                 "next_step": "Later configure private broker secrets and an always-on backend; never expose credentials in GitHub Pages."
             },
             {
+                "id": "openbb_mcp",
+                "name": "OpenBB / MCP NSE NEXUS connector",
+                "status": "LOCAL_READ_ONLY_CONNECTOR_READY",
+                "detail": "A free OpenBB V5 router extension exposes the published NSE NEXUS futures, options OI, market universe and company research payloads through REST and MCP. The API/MCP process runs locally or on infrastructure the owner controls; GitHub Pages remains the public data source.",
+                "metrics": {"rest_routes": 6, "mcp_compatible": True, "futures_endpoint": True,
+                            "paid_credentials_required": False, "live_quotes": False, "order_execution": False},
+                "next_step": "Install the openbb_nse_extension package on the user's Windows/Linux machine and start openbb-api plus openbb-mcp; setup steps are in openbb_nse_extension/README.md."
+            },
+            {
                 "id": "nse_filings",
                 "name": "NSE corporate filings feed",
                 "status": nse_status,
