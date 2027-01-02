@@ -131,6 +131,19 @@ jobs:
       - name: Build source-aware AI investment intelligence
         run: python src/build_ai_research.py
 
+      - name: Restore optional OpenRouter research cache
+        uses: actions/cache@v4
+        with:
+          path: data/openrouter/cache
+          key: ${{ runner.os }}-openrouter-research-v1-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-openrouter-research-v1-
+
+      - name: Optional OpenRouter free-model research commentary
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: python src/openrouter_research.py --input output/ai_investment_intelligence.json --output output/openrouter_research.json --cache-dir data/openrouter/cache
+
       - name: Build agentic trade decision and risk lab
         run: |
           python src/trade_decision_lab.py --output-dir output
@@ -147,7 +160,7 @@ jobs:
       - name: Validate analysis-engine outputs
         run: |
           set -euo pipefail
-          python -m py_compile src/build_external_data_sources.py src/build_market_regime.py src/build_market_structure.py src/build_strategy_research.py src/build_trading_research_agents.py src/strategy_survival_lab.py src/build_nse_financials.py src/import_annual_report_dataset.py src/acquire_missing_company_data.py src/run_company_research_shards.py src/build_fundamentals.py src/discover_supply_chain.py src/build_supply_chain.py src/build_investment_catalogues.py src/build_company_store.py src/build_corporate_intelligence.py src/build_put_call_parity.py src/build_ai_research.py src/trade_decision_lab.py src/trade_risk_lab.py src/build_agentic_research.py src/build_research_committee.py src/build_head_trader.py src/model_checker.py src/valuation_models.py src/build_integration_status.py
+          python -m py_compile src/build_external_data_sources.py src/build_market_regime.py src/build_market_structure.py src/build_strategy_research.py src/build_trading_research_agents.py src/strategy_survival_lab.py src/build_nse_financials.py src/import_annual_report_dataset.py src/acquire_missing_company_data.py src/run_company_research_shards.py src/build_fundamentals.py src/discover_supply_chain.py src/build_supply_chain.py src/build_investment_catalogues.py src/build_company_store.py src/build_corporate_intelligence.py src/build_put_call_parity.py src/build_ai_research.py src/openrouter_research.py src/trade_decision_lab.py src/trade_risk_lab.py src/build_agentic_research.py src/build_research_committee.py src/build_head_trader.py src/model_checker.py src/valuation_models.py src/build_integration_status.py
           python -m unittest discover -s tests -p 'test_*.py'
           # Unavailable models remain WARN; malformed or missing core models fail CI.
           python src/model_checker.py --output-dir output
@@ -156,7 +169,7 @@ jobs:
           for file in quantitative_stock_metrics.csv quant_dashboard_data.json quant_history.json market_universe.csv market_structure_data.json market_structure_summary.csv market_regime.json market_regime_history.csv strategy_research.json strategy_signals.csv trading_research_agents.json strategy_survival_lab.json strategy_survival_candidates.csv; do
             if [ ! -s "output/$file" ]; then echo "::error::Required analysis output missing or empty: $file"; exit 1; fi
           done
-          for file in annual_report_financials.json annual_report_financials_status.json nse_financial_facts.json nse_financial_filings.json nse_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv company_online_research.json company_online_research_status.json investment_catalogue.json corporate_intelligence.json corporate_intelligence_status.json corporate_intelligence_events.csv ai_investment_intelligence.json trade_decision_lab.json agentic_research.json agentic_research_decisions.csv research_committee.json research_committee.csv head_trader.json fo_put_call_parity.csv fo_put_call_parity.json fo_put_call_parity_status.json; do
+          for file in annual_report_financials.json annual_report_financials_status.json nse_financial_facts.json nse_financial_filings.json nse_financials_status.json fundamentals_data.json fundamentals_calculation_status.json company_data_coverage.json company_data_coverage.csv company_online_research.json company_online_research_status.json investment_catalogue.json corporate_intelligence.json corporate_intelligence_status.json corporate_intelligence_events.csv ai_investment_intelligence.json openrouter_research.json trade_decision_lab.json agentic_research.json agentic_research_decisions.csv research_committee.json research_committee.csv head_trader.json fo_put_call_parity.csv fo_put_call_parity.json fo_put_call_parity_status.json; do
             if [ ! -s "output/$file" ]; then echo "::error::NSE research output missing: $file"; exit 1; fi
           done
           python src/dataset_pipeline.py --stage analysis --output-dir output
