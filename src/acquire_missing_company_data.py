@@ -32,8 +32,8 @@ except ImportError:
         fitz = None
 
 BASE = Path("data/company_online_research")
-CACHE = BASE / "cache" / "issuer_research.json"
-DOC_DIR = BASE / "documents"
+CACHE = Path(os.environ.get("COMPANY_RESEARCH_CACHE_PATH", str(BASE / "cache" / "issuer_research.json")))
+DOC_DIR = Path(os.environ.get("COMPANY_RESEARCH_DOCUMENT_DIR", str(BASE / "documents")))
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; NSEInvestmentIntelligence/1.0; public-company-research)",
     "Accept": "text/html,application/pdf,application/rss+xml,application/xml,*/*",
@@ -128,11 +128,15 @@ def search_issuer(session, company):
     providers = [
         ("ddg", "https://html.duckduckgo.com/html/", "html"),
         ("bing", "https://www.bing.com/search", "rss"),
+        ("google_news_rss", "https://news.google.com/rss/search", "rss"),
+        ("google_news_rss", "https://news.google.com/rss/search", "rss"),
     ]
     def one(provider, endpoint, mode, query):
         params = {"q": query}
-        if mode == "rss":
+        if mode == "rss" and provider == "bing":
             params["format"] = "rss"
+        if provider == "google_news_rss":
+            params.update({"hl": "en-IN", "gl": "IN", "ceid": "IN:en"})
         response = session.get(endpoint, params=params, timeout=7,
             headers={**HEADERS, "Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"})
         response.raise_for_status()
@@ -156,7 +160,7 @@ def search_issuer(session, company):
             if not href.startswith(("https://", "http://")):
                 continue
             host = urlparse(href).netloc.lower()
-            if any(x in host for x in ("duckduckgo.", "bing.com", "google.", "facebook.", "linkedin.")):
+            if any(x in host for x in ("duckduckgo.", "bing.com", "facebook.", "linkedin.")) or ("google." in host and host != "news.google.com"):
                 continue
             marker = (href + " " + title).lower()
             if not any(x in marker for x in ("annual", "investor", "financial", "result", "report", "brsr", "sustainability", ".pdf", "quarter", "integrated filing")):
@@ -272,7 +276,9 @@ def collect_document(session, company, item, retrieved_at):
         record["document_status"] = "FETCH_ERROR:" + clean(exc)[:140]
         return record
 
-def run(output_dir):
+def run(output_dir, shard_index=0, shard_count=1):
+    if shard_count < 1 or not 0 <= shard_index < shard_count:
+        raise SystemExit("Invalid company-research shard index/count.")
     companies = load_missing_companies(output_dir)
     cache = load_cache()
     now = datetime.now(timezone.utc)
@@ -281,6 +287,9 @@ def run(output_dir):
         float(x.get("coverage_pct") or 0),
         x["company_name"].casefold(),
     ))
+    if shard_count > 1:
+        companies = [item for item in companies
+                     if int(hashlib.sha256(item["symbol"].encode("utf-8")).hexdigest()[:8], 16) % shard_count == shard_index]
     started = time.monotonic()
     refreshed = 0
     cache_hits = 0
@@ -338,6 +347,8 @@ def run(output_dir):
         "universe_missing_company_count": len(companies),
         "refreshed_this_run": refreshed,
         "refresh_limit": MAX_REFRESH,
+        "shard_index": shard_index,
+        "shard_count": shard_count,
         "time_budget_seconds": MAX_SECONDS,
         "elapsed_seconds": round(time.monotonic() - started, 1),
         "companies_with_online_records": sum(bool(x.get("documents")) for x in all_records.values()),
@@ -356,4 +367,7 @@ def run(output_dir):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", default="output")
-    run(parser.parse_args().output_dir)
+    parser.add_argument("--shard-index", type=int, default=0)
+    parser.add_argument("--shard-count", type=int, default=1)
+    args = parser.parse_args()
+    run(args.output_dir, args.shard_index, args.shard_count)
