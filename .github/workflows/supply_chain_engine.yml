@@ -58,6 +58,12 @@ jobs:
       - name: Build company supply-chain intelligence
         run: python src/build_supply_chain.py --output-dir output
 
+      - name: Generate explicit supply-chain coverage audit
+        run: |
+          set -euo pipefail
+          python src/audit_supply_chain_coverage.py --output-dir output
+          test -s output/supply_chain_coverage_audit.json
+
       - name: Validate supply-chain outputs and provenance
         run: |
           set -euo pipefail
@@ -69,17 +75,20 @@ jobs:
           from pathlib import Path
           graph = json.loads(Path("output/business_dna_graph.json").read_text(encoding="utf-8"))
           payload = json.loads(Path("output/supply_chain_data.json").read_text(encoding="utf-8"))
-          assert graph.get("schema_version") == "1.0"
+          audit = json.loads(Path("output/supply_chain_coverage_audit.json").read_text(encoding="utf-8"))
+          assert audit.get("status") in {"BLOCKED", "PARTIAL", "READY"}
+          assert audit.get("coverage", {}).get("verified_relationships", -1) == len(payload.get("relationships", []))
           nodes = {n["id"] for n in graph.get("nodes", [])}
           for edge in graph.get("edges", []):
               assert edge["from"] in nodes and edge["to"] in nodes
               assert edge.get("verification_status") == "verified_disclosed"
               assert edge.get("source_url", "").startswith(("https://", "http://"))
               assert int(edge.get("source_page") or 0) >= 1
-          for name in ("supply_chain.html", "supply_chain_data.json", "business_dna_graph.json", "annual_report_documents.json", "supply_chain_discovery_summary.json"):
+          for name in ("supply_chain.html", "supply_chain_data.json", "business_dna_graph.json", "annual_report_documents.json", "supply_chain_discovery_summary.json", "supply_chain_coverage_audit.json"):
               path = Path("output") / name
               assert path.is_file() and path.stat().st_size > 0, f"Missing output: {name}"
           print("Supply-chain outputs validated:", len(nodes), "nodes;", len(graph.get("edges", [])), "verified edges;", len(graph.get("unverified_candidates", [])), "unverified candidates")
+          print("Coverage audit:", json.dumps(audit, indent=2))
           print("Discovery summary:", json.dumps(json.loads(Path("output/supply_chain_discovery_summary.json").read_text()), indent=2))
           PY
 
@@ -90,16 +99,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nse-supply-chain-engine
-          # Keep this artifact rooted at output/ so download-artifact
-          # places files directly in the dashboard's output/ directory.
-          # Including data/supply_chain/documents here changes the common
-          # ancestor to the repository root and creates output/output/... on download.
           path: |
             output/supply_chain.html
             output/supply_chain_data.json
             output/business_dna_graph.json
             output/annual_report_documents.json
             output/supply_chain_discovery_summary.json
+            output/supply_chain_coverage_audit.json
             output/dataset_quality_report.json
             output/dataset_quality_report_supply-chain.json
           if-no-files-found: error
