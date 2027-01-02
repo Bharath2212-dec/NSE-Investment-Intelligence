@@ -37,6 +37,8 @@ HEADERS = {
 MAX_REFRESH_PER_RUN = max(16, int(os.environ.get("SUPPLY_CHAIN_REFRESH_LIMIT", "80")))
 MAX_DISCOVERY_SECONDS = max(60, int(os.environ.get("SUPPLY_CHAIN_DISCOVERY_BUDGET_SECONDS", "360")))
 MAX_PDFS_PER_COMPANY = max(2, int(os.environ.get("SUPPLY_CHAIN_MAX_PDFS_PER_COMPANY", "3")))
+# Cap concurrent public search requests to avoid bursts against providers.
+SEARCH_REQUEST_WORKERS = max(1, min(10, int(os.environ.get("SUPPLY_CHAIN_SEARCH_WORKERS", "10"))))
 MAX_PDF_BYTES = 50 * 1024 * 1024
 EXTRACTOR_VERSION = 8
 DOCUMENT_DIR = BASE / "documents"
@@ -231,10 +233,10 @@ def search_documents(session, symbol, company_name):
     found = []
     tasks = [(provider, endpoint, mode, query)
              for provider, endpoint, mode in providers for query in queries]
-    # Twelve independent requests run concurrently instead of serially. This
-    # removes the dominant per-company wait while keeping a strict timeout on
-    # each public search request and no paid/keyed dependencies.
-    with ThreadPoolExecutor(max_workers=min(12, len(tasks))) as pool:
+    # Run at most ten independent requests at once. Requests are isolated
+    # futures with per-request timeouts; the cap avoids provider bursts while
+    # keeping discovery concurrent and bounded.
+    with ThreadPoolExecutor(max_workers=min(SEARCH_REQUEST_WORKERS, len(tasks))) as pool:
         futures = [pool.submit(fetch_one, *task) for task in tasks]
         provider_counts = {provider: set() for provider, _, _ in providers}
         for future in as_completed(futures):
