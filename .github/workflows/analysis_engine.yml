@@ -74,6 +74,7 @@ jobs:
           path: |
             data/company_online_research/cache
             data/company_online_research/documents
+            data/company_online_research/shards
           key: ${{ runner.os }}-company-online-research-v1-${{ github.run_id }}
           restore-keys: |
             ${{ runner.os }}-company-online-research-v1-
@@ -99,17 +100,19 @@ jobs:
       - name: Build complete NSE company data coverage catalogue
         run: python src/build_data_coverage.py --output-dir output
 
-      - name: Search and collect missing company data from public online sources
-        timeout-minutes: 18
+      - name: Search and collect missing company data in isolated resumable shards
+        timeout-minutes: 48
         env:
           COMPANY_RESEARCH_BUDGET_SECONDS: "900"
           COMPANY_RESEARCH_REFRESH_LIMIT: "250"
           COMPANY_RESEARCH_MAX_DOCS: "4"
-          COMPANY_RESEARCH_SEARCH_WORKERS: "6"
+          COMPANY_RESEARCH_SEARCH_WORKERS: "1"
+          COMPANY_RESEARCH_SHARDS: "16"
+          COMPANY_RESEARCH_SHARD_PARALLELISM: "4"
           COMPANY_RESEARCH_CACHE_SUCCESS_DAYS: "30"
           COMPANY_RESEARCH_CACHE_EMPTY_DAYS: "7"
           COMPANY_RESEARCH_CACHE_ERROR_HOURS: "24"
-        run: python src/acquire_missing_company_data.py --output-dir output
+        run: python src/run_company_research_shards.py --output-dir output
 
       - name: Calculate quantitative metrics and history
         run: |
