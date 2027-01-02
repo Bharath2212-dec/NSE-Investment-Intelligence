@@ -11,7 +11,7 @@ class SupplyChainSearchFallbackTests(unittest.TestCase):
         self.assertTrue(automation_permission_granted("approved"))
         self.assertFalse(automation_permission_granted("yes"))
 
-    def test_combines_duckduckgo_and_bing_rss_results(self):
+    def test_combines_duckduckgo_bing_and_google_news_rss_results(self):
         ddg = Mock()
         ddg.raise_for_status.return_value = None
         ddg.content = b"""
@@ -32,13 +32,15 @@ class SupplyChainSearchFallbackTests(unittest.TestCase):
 
         docs = search_documents(session, "TESTCO", "Test Company Limited")
 
-        # Six targeted filing queries are sent to each of the two providers.
-        self.assertEqual(session.get.call_count, 12)
+        # Six targeted filing queries are sent to each of the three public providers.
+        self.assertEqual(session.get.call_count, 18)
         calls = session.get.call_args_list
         ddg_calls = [call for call in calls if "duckduckgo.com" in call.args[0]]
         bing_calls = [call for call in calls if "bing.com" in call.args[0]]
+        google_news_calls = [call for call in calls if "news.google.com" in call.args[0]]
         self.assertEqual(len(ddg_calls), 6)
         self.assertEqual(len(bing_calls), 6)
+        self.assertEqual(len(google_news_calls), 6)
         queries = {call.kwargs["params"]["q"].lower() for call in calls}
         self.assertTrue(any("annual report" in query for query in queries))
         self.assertTrue(any("brsr" in query for query in queries))
