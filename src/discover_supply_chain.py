@@ -186,12 +186,15 @@ def search_documents(session, symbol, company_name):
     providers = [
         ("duckduckgo", "https://html.duckduckgo.com/html/", "html"),
         ("bing_rss", "https://www.bing.com/search", "rss"),
+        ("google_news_rss", "https://news.google.com/rss/search", "rss"),
     ]
 
     def fetch_one(provider, endpoint, mode, query):
         params = {"q": query}
         if provider == "bing_rss":
             params["format"] = "rss"
+        elif provider == "google_news_rss":
+            params.update({"hl": "en-IN", "gl": "IN", "ceid": "IN:en"})
         response = session.get(
             endpoint, params=params, timeout=6,
             headers={**HEADERS, "Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"},
