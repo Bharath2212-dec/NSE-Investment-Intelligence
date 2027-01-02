@@ -133,8 +133,10 @@ def search_issuer(session, company):
     ]
     def one(provider, endpoint, mode, query):
         params = {"q": query}
-        if mode == "rss":
+        if mode == "rss" and provider == "bing":
             params["format"] = "rss"
+        if provider == "google_news_rss":
+            params.update({"hl": "en-IN", "gl": "IN", "ceid": "IN:en"})
         response = session.get(endpoint, params=params, timeout=7,
             headers={**HEADERS, "Accept": "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8"})
         response.raise_for_status()
@@ -158,7 +160,7 @@ def search_issuer(session, company):
             if not href.startswith(("https://", "http://")):
                 continue
             host = urlparse(href).netloc.lower()
-            if any(x in host for x in ("duckduckgo.", "bing.com", "google.", "facebook.", "linkedin.")):
+            if any(x in host for x in ("duckduckgo.", "bing.com", "facebook.", "linkedin.")) or ("google." in host and host != "news.google.com"):
                 continue
             marker = (href + " " + title).lower()
             if not any(x in marker for x in ("annual", "investor", "financial", "result", "report", "brsr", "sustainability", ".pdf", "quarter", "integrated filing")):
