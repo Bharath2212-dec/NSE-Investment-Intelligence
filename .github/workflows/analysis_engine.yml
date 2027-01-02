@@ -103,8 +103,12 @@ jobs:
         timeout-minutes: 18
         env:
           COMPANY_RESEARCH_BUDGET_SECONDS: "900"
-          COMPANY_RESEARCH_REFRESH_LIMIT: "300"
-          COMPANY_RESEARCH_MAX_DOCS: "6"
+          COMPANY_RESEARCH_REFRESH_LIMIT: "250"
+          COMPANY_RESEARCH_MAX_DOCS: "4"
+          COMPANY_RESEARCH_SEARCH_WORKERS: "6"
+          COMPANY_RESEARCH_CACHE_SUCCESS_DAYS: "30"
+          COMPANY_RESEARCH_CACHE_EMPTY_DAYS: "7"
+          COMPANY_RESEARCH_CACHE_ERROR_HOURS: "24"
         run: python src/acquire_missing_company_data.py --output-dir output
 
       - name: Calculate quantitative metrics and history
