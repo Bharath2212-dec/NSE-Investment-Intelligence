@@ -176,7 +176,7 @@ def search_issuer(session, company):
         return found
     found = []
     with ThreadPoolExecutor(max_workers=12) as pool:
-        futures = [pool.submit(one, p, e, m, q) for p, e, m, q in providers for q in queries]
+        futures = [pool.submit(one, p, e, m, q) for p, e, m in providers for q in queries]
         for future in as_completed(futures):
             try:
                 found.extend(future.result())
