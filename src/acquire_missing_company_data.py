@@ -129,6 +129,7 @@ def search_issuer(session, company):
         ("ddg", "https://html.duckduckgo.com/html/", "html"),
         ("bing", "https://www.bing.com/search", "rss"),
         ("google_news_rss", "https://news.google.com/rss/search", "rss"),
+        ("google_news_rss", "https://news.google.com/rss/search", "rss"),
     ]
     def one(provider, endpoint, mode, query):
         params = {"q": query}
