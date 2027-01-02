@@ -61,9 +61,9 @@ jobs:
       - name: Validate supply-chain outputs and provenance
         run: |
           set -euo pipefail
-          python -m py_compile src/discover_supply_chain.py src/build_supply_chain.py
+          python -m py_compile src/discover_supply_chain.py src/build_supply_chain.py src/audit_supply_chain_coverage.py
           python -m pip install pytest
-          python -m pytest tests/test_supply_chain_extraction.py -q
+          python -m pytest tests/test_supply_chain_extraction.py tests/test_supply_chain_coverage_audit.py -q
           python - <<'PY'
           import json
           from pathlib import Path
