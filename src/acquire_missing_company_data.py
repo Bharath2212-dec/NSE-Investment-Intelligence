@@ -114,23 +114,23 @@ def unwrap_url(url):
             return target[0]
     return url
 
+SEARCH_PROVIDERS = (
+    ("ddg", "https://html.duckduckgo.com/html/", "html"),
+    ("bing", "https://www.bing.com/search", "rss"),
+    ("google_news_rss", "https://news.google.com/rss/search", "rss"),
+)
+
+
 def search_issuer(session, company):
     """Search the open web for issuer-owned investor pages and public filings."""
     symbol, name = company["symbol"], company["company_name"]
     queries = [
         f'"{name}" "{symbol}" investor relations',
         f'"{name}" annual report 2025 OR 2026 filetype:pdf',
-        f'"{name}" annual report 2024 2023 filetype:pdf',
         f'"{name}" quarterly financial results investor presentation',
-        f'"{name}" BRSR sustainability report filetype:pdf',
-        f'"{name}" financial statements balance sheet cash flow annual report',
+        f'"{name}" annual report financial statements balance sheet cash flow BRSR',
     ]
-    providers = [
-        ("ddg", "https://html.duckduckgo.com/html/", "html"),
-        ("bing", "https://www.bing.com/search", "rss"),
-        ("google_news_rss", "https://news.google.com/rss/search", "rss"),
-        ("google_news_rss", "https://news.google.com/rss/search", "rss"),
-    ]
+    providers = SEARCH_PROVIDERS
     def one(provider, endpoint, mode, query):
         params = {"q": query}
         if mode == "rss" and provider == "bing":
@@ -323,7 +323,12 @@ def run(output_dir, shard_index=0, shard_count=1):
         session.headers.update(HEADERS)
         leads = search_issuer(session, company)
         retrieved_at = now.isoformat()
-        documents = [collect_document(session, company, item, retrieved_at) for item in leads]
+        # Fetch independent documents concurrently; a slow report must not hold
+        # up every other report for the same issuer.
+        with ThreadPoolExecutor(max_workers=min(4, max(1, len(leads)))) as doc_pool:
+            doc_futures = [doc_pool.submit(collect_document, session, company, item, retrieved_at)
+                           for item in leads]
+            documents = [future.result() for future in doc_futures]
         record = {
             "version": VERSION, "checked_at": retrieved_at,
             "company": company, "search_status": "RESULTS_FOUND" if leads else "NO_PUBLIC_RESULTS_FOUND",

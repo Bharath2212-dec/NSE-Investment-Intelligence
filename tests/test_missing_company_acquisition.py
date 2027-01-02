@@ -3,10 +3,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.acquire_missing_company_data import load_missing_companies, safe_symbol, extract_pdf_evidence
+from src.acquire_missing_company_data import load_missing_companies, safe_symbol, extract_pdf_evidence, SEARCH_PROVIDERS
 
 
 class MissingCompanyAcquisitionTests(unittest.TestCase):
+    def test_search_provider_list_has_no_duplicate_providers(self):
+        names = [provider[0] for provider in SEARCH_PROVIDERS]
+        self.assertEqual(names, ["ddg", "bing", "google_news_rss"])
+        self.assertEqual(len(names), len(set(names)))
+
     def test_safe_symbol_rejects_path_input(self):
         self.assertEqual(safe_symbol("RELIANCE"), "RELIANCE")
         self.assertEqual(safe_symbol("../RELIANCE"), "")

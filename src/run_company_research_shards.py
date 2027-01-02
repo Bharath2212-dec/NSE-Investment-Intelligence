@@ -28,6 +28,7 @@ def run(output_dir):
     shard_count = max(1, int(os.environ.get("COMPANY_RESEARCH_SHARDS", "16")))
     parallelism = max(1, min(shard_count, int(os.environ.get("COMPANY_RESEARCH_SHARD_PARALLELISM", "4"))))
     refresh_limit = max(1, int(os.environ.get("COMPANY_RESEARCH_REFRESH_LIMIT", "250")))
+    search_workers = max(1, min(8, int(os.environ.get("COMPANY_RESEARCH_SHARD_SEARCH_WORKERS", "4"))))
     base_cache_path = root / "cache" / "issuer_research.json"
     base_cache = read_json(base_cache_path, {})
     shard_specs = []
@@ -52,7 +53,7 @@ def run(output_dir):
         env["COMPANY_RESEARCH_CACHE_PATH"] = str(cache_path)
         env["COMPANY_RESEARCH_DOCUMENT_DIR"] = str(folder / "documents")
         env["COMPANY_RESEARCH_REFRESH_LIMIT"] = str(refresh_limit)
-        env["COMPANY_RESEARCH_SEARCH_WORKERS"] = "1"
+        env["COMPANY_RESEARCH_SEARCH_WORKERS"] = str(search_workers)
         cmd = [sys.executable, "src/acquire_missing_company_data.py",
                "--output-dir", str(shard_out),
                "--shard-index", str(index), "--shard-count", str(shard_count)]
