@@ -41,7 +41,11 @@ HEADERS = {
 VERSION = 2
 MAX_REFRESH = max(20, int(os.environ.get("COMPANY_RESEARCH_REFRESH_LIMIT", "300")))
 MAX_SECONDS = max(120, int(os.environ.get("COMPANY_RESEARCH_BUDGET_SECONDS", "900")))
-MAX_DOCS = max(2, int(os.environ.get("COMPANY_RESEARCH_MAX_DOCS", "6")))
+MAX_DOCS = max(2, int(os.environ.get("COMPANY_RESEARCH_MAX_DOCS", "4")))
+SEARCH_WORKERS = max(1, min(8, int(os.environ.get("COMPANY_RESEARCH_SEARCH_WORKERS", "6"))))
+CACHE_SUCCESS_DAYS = max(1, int(os.environ.get("COMPANY_RESEARCH_CACHE_SUCCESS_DAYS", "30")))
+CACHE_EMPTY_DAYS = max(1, int(os.environ.get("COMPANY_RESEARCH_CACHE_EMPTY_DAYS", "7")))
+CACHE_ERROR_HOURS = max(1, int(os.environ.get("COMPANY_RESEARCH_CACHE_ERROR_HOURS", "24")))
 MAX_BYTES = 35 * 1024 * 1024
 FINANCIAL_LABELS = {
     "revenue": ("revenue from operations", "total income", "income from operations", "turnover"),
@@ -175,7 +179,7 @@ def search_issuer(session, company):
                           "issuer_identity_match": "symbol" if symbol_match else "company_name"})
         return found
     found = []
-    with ThreadPoolExecutor(max_workers=12) as pool:
+    with ThreadPoolExecutor(max_workers=SEARCH_WORKERS) as pool:
         futures = [pool.submit(one, p, e, m, q) for p, e, m in providers for q in queries]
         for future in as_completed(futures):
             try:
@@ -279,17 +283,28 @@ def run(output_dir):
     ))
     started = time.monotonic()
     refreshed = 0
+    cache_hits = 0
     all_records = {}
     for company in companies:
         symbol = company["symbol"]
         cached = cache.get(symbol, {})
         try:
             checked = datetime.fromisoformat(cached.get("checked_at", "").replace("Z", "+00:00"))
-            fresh = checked > now - timedelta(days=14) and cached.get("version") == VERSION and cached.get("documents")
+            status = cached.get("search_status", "")
+            if status == "NO_PUBLIC_RESULTS_FOUND":
+                fresh = checked > now - timedelta(days=CACHE_EMPTY_DAYS)
+            elif status == "RESULTS_FOUND":
+                docs = cached.get("documents", [])
+                has_fetch_error = bool(docs) and all(str(d.get("document_status", "")).startswith(("FETCH_ERROR", "EMPTY_RESPONSE")) for d in docs)
+                fresh = checked > now - (timedelta(hours=CACHE_ERROR_HOURS) if has_fetch_error else timedelta(days=CACHE_SUCCESS_DAYS))
+            else:
+                fresh = checked > now - timedelta(hours=CACHE_ERROR_HOURS)
+            fresh = bool(fresh and cached.get("version") == VERSION)
         except Exception:
             fresh = False
         if fresh:
             all_records[symbol] = cached
+            cache_hits += 1
             continue
         if refreshed >= MAX_REFRESH or time.monotonic() - started >= MAX_SECONDS:
             if cached:
