@@ -223,8 +223,8 @@ def search_documents(session, symbol, company_name):
                 continue
             parsed = urlparse(href)
             host, path = parsed.netloc.lower(), parsed.path.lower()
-            if any(x in host for x in ("duckduckgo.", "google.", "facebook.", "linkedin.",
-                                       "moneycontrol.", "screener.", "trendlyne.", "bing.com", "yahoo.com")):
+            if any(x in host for x in ("duckduckgo.", "facebook.", "linkedin.",
+                                       "moneycontrol.", "screener.", "trendlyne.", "bing.com", "yahoo.com")) or ("google." in host and host != "news.google.com"):
                 continue
             if not (path.endswith(".pdf") or any(k in (path + " " + title.lower()) for k in (
                 "annual", "brsr", "sustainability", "investor", "integrated-report", "business-responsibility"
